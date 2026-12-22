@@ -21,7 +21,7 @@ class AuctionScreen extends Screen {
 
     AuctionScreen() { super(Component.literal("Auction")); }
 
-{    @Override
+   @Override
     protected void init() {
         pw = Math.min(480, width - 20);
         ph = Math.min(280, height - 20);
