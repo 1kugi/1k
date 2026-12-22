@@ -7,10 +7,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public class GiveawayScreen extends Screen {
-    private static final String[] TABS = {"Live", "Twitch", "Games", "Wins", "Themes", "Auction"};
-    private static int tab;
-
-public class GiveawayScreen extends Screen {
     private static final String[] TABS = {"Live", "Giveaway", "Twitch", "Wins", "Themes", "Auction"};
     private static int tab = 1;
 
@@ -124,8 +120,8 @@ public class GiveawayScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 }
-    class UiTheme {
-    
+
+class UiTheme {
     static final String[] NAMES = {"Regular", "Christmas", "Winter", "Halloween", "Neon", "Space", "Autumn", "Summer"};
     int panel, line, accent, text, dim;
 
@@ -150,6 +146,7 @@ public class GiveawayScreen extends Screen {
         };
     }
 }
+
 class ArenaScreen extends Screen {
     ArenaScreen() { super(Component.literal("Battle")); }
 
