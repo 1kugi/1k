@@ -14,197 +14,195 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
-class AuctionScreen extends Screen {
-    private final List<Item> found = new ArrayList<>();
-    private int page, left, top, pw, ph, gx, gy, cols, rows;
-    private EditBox search;
 
-    AuctionScreen() { super(Component.literal("Auction")); }
+public class DropParty implements ClientModInitializer {
+    static final Map<String, String> entries = new LinkedHashMap<>(); // twitch user -> ign
+    static final List<String> players = new ArrayList<>();
+    static final Set<String> dead = new HashSet<>();
+    static final Random random = new Random();
+    static String channel = "", word = "!join", status = "Twitch: not connected", winner = "", lastDeath = "";
+    static boolean open, openScreen;
+    static int ticks, game, theme;
+    static final String[] THEMES = {"Regular", "Christmas", "Winter"};
+    static int panel() { return new int[]{0xE0181430, 0xE0143A22, 0xE0183A5C}[theme]; }
+    static int back() { return new int[]{0xF0100C20, 0xF00C2416, 0xF00E2038}[theme]; }
+    static int accent() { return new int[]{0xFFFFC83D, 0xFFFF4444, 0xFF9FE8FF}[theme]; }
 
-{    @Override
-    protected void init() {
-        pw = Math.min(480, width - 20);
-        ph = Math.min(280, height - 20);
-        left = (width - pw) / 2;
-        top = (height - ph) / 2;
-        int lx = left + 12, lw = pw / 2 - 24;
-        box(lx, top + 44, lw, Auction.min, v -> Auction.min = v);
-        box(lx, top + 82, lw, Auction.worth, v -> Auction.worth = v);
-        add(lx, top + 108, lw, "START", b -> {
-            Auction.start();
-            
-            
-        });
-        add(lx, top + 132, lw, "STOP (sold)", b -> Auction.running = false);
-        add(lx, top + 156, lw, "Hide box", b -> Auction.running = Auction.visible = false);
-        add(lx, top + 180, lw, "Back", b -> minecraft.setScreen(new GiveawayScreen()));
-
-        gx = left + pw / 2 + 4;
-        gy = top + 56;
-        cols = Math.max(1, (pw / 2 - 16) / 20);
-        rows = Math.max(1, (ph - 100) / 20);
-        search = new EditBox(font, gx, top + 30, pw / 2 - 16, 18, Component.empty());
-        search.setResponder(this::filter);
-        addRenderableWidget(search);
-        addRenderableWidget(Button.builder(Component.literal("<"), b -> page = Math.max(0, page - 1)).bounds(gx, top + ph - 28, 24, 20).build());
-        addRenderableWidget(Button.builder(Component.literal(">"), b -> { if ((page + 1) * size() < found.size()) page++; }).bounds(gx + 28, top + ph - 28, 24, 20).build());
-        filter("");
+    // christmas lights or falling snow inside the given box
+    static void decorate(net.minecraft.client.gui.GuiGraphics g, int x0, int y0, int x1, int y1) {
+        long now = System.currentTimeMillis();
+        if (theme == 1) {
+            int[] lights = {0xFFFF3333, 0xFF33FF55, 0xFFFFDD33, 0xFF3399FF};
+            for (int x = x0 + 4, i = 0; x < x1 - 4; x += 12, i++) {
+                int c = lights[(int) ((i + now / 400) % 4)];
+                g.fill(x, y0 + 1, x + 3, y0 + 4, c);
+                g.fill(x, y1 - 4, x + 3, y1 - 1, c);
+            }
+        }
+        if (theme != 0) {
+            for (int i = 0; i < 40; i++) {
+                int x = x0 + Math.floorMod(i * 97, Math.max(1, x1 - x0 - 2));
+                int y = y0 + (int) ((now / (30 + i % 5 * 8) + i * 53) % Math.max(1, y1 - y0 - 2));
+                g.fill(x, y, x + 2, y + 2, 0x90FFFFFF);
+            }
+        }
     }
-
-    private int size() { return cols * rows; }
-
-    private void filter(String text) {
-        found.clear();
-        page = 0;
-        String wanted = text.toLowerCase(Locale.ROOT);
-        for (Item i : BuiltInRegistries.ITEM)
-            if (i != Items.AIR && new ItemStack(i).getHoverName().getString().toLowerCase(Locale.ROOT).contains(wanted)) found.add(i);
-    }
-
-    private void box(int x, int y, int w, String value, java.util.function.Consumer<String> change) {
-        EditBox box = new EditBox(font, x, y, w, 18, Component.empty());
-        box.setValue(value);
-        box.setResponder(change);
-        addRenderableWidget(box);
-    }
-
-    private void add(int x, int y, int w, String label, Button.OnPress press) {
-        addRenderableWidget(Button.builder(Component.literal(label), press).bounds(x, y, w, 20).build());
-    }
-
-    private int at(double mx, double my) {
-        if (mx < gx || my < gy || mx >= gx + cols * 20 || my >= gy + rows * 20) return -1;
-        int index = page * size() + (int) (my - gy) / 20 * cols + (int) (mx - gx) / 20;
-        return index < found.size() ? index : -1;
-    }
+    static final String[] GAMES = {"Last One Standing", "Spin the Wheel", "Ice Boat Race", "Pass the Bomb", "TNT Tag", "Dodge the Nuke", "Hide n Seek", "Spleef", "Lava Rises", "Musical Chairs"};
+    static final String[] DEATHS = {"was knocked out", "", "", "blew up with the bomb", "exploded", "got nuked", "was found", "fell through the floor", "fell in the lava", "had no chair"};
+    static final List<String> show = new ArrayList<>(); // names on the wheel or race
+    static final Random looks = new Random();
+    static String pick = "", holder = "";
+    static final List<String> wins = new ArrayList<>();
+    private static volatile Closeable socket;
+    private static volatile int session;
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-        int i = at(event.x(), event.y());
-        if (i < 0) return super.mouseClicked(event, doubled);
-        Auction.item = found.get(i);
+    public void onInitializeClient() {
+        load();
+        Auction.init();
+        KeyMapping openKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kugi-giveaway.open", GLFW.GLFW_KEY_RIGHT_SHIFT, KeyMapping.Category.MISC));
+        ClientCommandRegistrationCallback.EVENT.register((d, access) ->
+            d.register(ClientCommandManager.literal("giveaway").executes(c -> { openScreen = true; return 1; })));
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (openKey.consumeClick()) openScreen = true;
+            if (openScreen) { openScreen = false; mc.setScreen(new GiveawayScreen()); }
+            tick();
+        });
+    }
+
+    static Path file() { return FabricLoader.getInstance().getConfigDir().resolve("1kugi1.properties"); }
+
+    static void load() {
+        Properties p = new Properties();
+        try (Reader r = Files.newBufferedReader(file())) { p.load(r); } catch (IOException ignored) {}
+        channel = p.getProperty("channel", "");
+        word = p.getProperty("word", "!join");
+        try { theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length); } catch (NumberFormatException ignored) {}
+        try { game = Math.floorMod(Integer.parseInt(p.getProperty("game", "0")), GAMES.length); } catch (NumberFormatException ignored) {}
+    }
+
+    static void save() {
+        Properties p = new Properties();
+        p.setProperty("channel", channel);
+        p.setProperty("word", word);
+        p.setProperty("theme", String.valueOf(theme));
+        p.setProperty("game", String.valueOf(game));
+        try (Writer w = Files.newBufferedWriter(file())) { p.store(w, "1kugi1"); } catch (IOException ignored) {}
+    }
+
+    static void connect() {
+        String name = channel.trim().toLowerCase(Locale.ROOT);
+        if (!name.matches("\\w{2,25}")) { status = "Type your Twitch channel name first"; return; }
+        save();
+        int mine = ++session;
+        try { if (socket != null) socket.close(); } catch (IOException ignored) {}
+        status = "Twitch: connecting...";
+        Thread t = new Thread(() -> {
+            try (var s = SSLSocketFactory.getDefault().createSocket("irc.chat.twitch.tv", 6697)) {
+                socket = s;
+                var in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
+                var out = new PrintWriter(new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8));
+                out.print("NICK justinfan" + (10000 + random.nextInt(80000)) + "\r\nJOIN #" + name + "\r\n");
+                out.flush();
+                String line;
+                while (mine == session && (line = in.readLine()) != null) {
+                    if (line.startsWith("PING")) { out.print("PONG :tmi.twitch.tv\r\n"); out.flush(); }
+                    else if (line.contains(" 366 ")) status("Twitch: connected to " + name, mine);
+                    else if (line.contains(" PRIVMSG #")) {
+                        int bang = line.indexOf('!'), text = line.indexOf(" :", line.indexOf(" PRIVMSG #"));
+                        if (bang > 1 && text > 0) {
+                            String user = line.substring(1, bang), msg = line.substring(text + 2);
+                            Minecraft.getInstance().execute(() -> read(user, msg));
+                        }
+                    }
+                }
+                status("Twitch: disconnected, press Connect", mine);
+            } catch (IOException e) {
+                status("Twitch: connection failed, press Connect", mine);
+            }
+        }, "1kugi1-twitch");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    static void status(String text, int mine) {
+        Minecraft.getInstance().execute(() -> { if (mine == session) status = text; });
+    }
+
+    static void read(String user, String msg) {
+        String[] parts = msg.trim().split("\\s+");
+        Auction.read(parts);
+        if (!open || word.isBlank()) return;
+        if (parts.length < 2 || !parts[0].equalsIgnoreCase(word.trim()) || !parts[1].matches("\\.?\\w{3,16}")) return;
+        if (entries.values().stream().noneMatch(parts[1]::equalsIgnoreCase)) entries.putIfAbsent(user, parts[1]);
+    }
+
+    static void start() {
+        entries.clear();
+        players.clear();
+        dead.clear();
+        winner = "";
+        open = true;
+    }
+
+    static boolean draw() {
+        if (entries.isEmpty() || ticks > 0) return false;
+        open = false;
+        players.clear();
+        players.addAll(entries.values());
+        dead.clear();
+        winner = "";
+        lastDeath = "";
+        holder = "";
+        pick = players.get(random.nextInt(players.size()));
+        List<String> others = new ArrayList<>(players);
+        others.remove(pick);
+        Collections.shuffle(others, random);
+        show.clear();
+        show.add(pick);
+        show.addAll(others.subList(0, Math.min(others.size(), game == 2 ? 9 : 15)));
+        Collections.shuffle(show, random);
+        ticks = 1;
         return true;
     }
 
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.renderBackground(g, mouseX, mouseY, delta);
-        g.fill(left, top, left + pw, top + ph, DropParty.panel());
-        DropParty.decorate(g, left, top, left + pw, top + ph);
-    }
-
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
-        int lx = left + 12;
-        g.drawString(font, "AUCTION", lx, top + 10, DropParty.accent());
-        g.drawString(font, "MIN BID", lx, top + 34, 0xFF8FD8FF);
-        g.drawString(font, "WORTH (opt.)", lx, top + 72, 0xFF8FD8FF);
-        g.renderItem(new ItemStack(Auction.item), lx, top + 206);
-        g.drawString(font, new ItemStack(Auction.item).getHoverName().getString(), lx + 22, top + 210, 0xFFFFFFFF);
-        for (int s = 0; s < size() && page * size() + s < found.size(); s++)
-            g.renderItem(new ItemStack(found.get(page * size() + s)), gx + 2 + s % cols * 20, gy + 2 + s / cols * 20);
-        int i = at(mouseX, mouseY);
-        if (i >= 0) g.drawString(font, new ItemStack(found.get(i)).getHoverName().getString(), gx + 60, top + ph - 22, 0xFFFFC83D);
-    }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
-}
-class Auction {
-    static Item item = Items.DIAMOND_BLOCK;
-    static String min = "1m", worth = "5m", bidder = "";
-    static long high, endAt, total = 60000;
-    static int seconds = 60;
-    static float scale = 1.3f;
-    static boolean running, visible;
-    static final Map<String, Long> bids = new HashMap<>();
-
-    static void start() {
-        high = 0;
-        bidder = "";
-        bids.clear();
-        total = seconds * 1000L;
-        endAt = System.currentTimeMillis() + total;
-        running = visible = true;
-    }
-
-    static String money(long v) {
-        if (v >= 1_000_000_000L) return String.format(Locale.ROOT, "$%.1fB", v / 1e9);
-        if (v >= 1_000_000L) return String.format(Locale.ROOT, "$%.1fM", v / 1e6);
-        if (v >= 1_000L) return String.format(Locale.ROOT, "$%.0fK", v / 1e3);
-        return "$" + v;
-    }
-
-    static void init() {
-        HudRenderCallback.EVENT.register((g, delta) -> {
-            if (!visible) return;
-            var font = Minecraft.getInstance().font;
-            long left = running ? Math.max(0, endAt - System.currentTimeMillis()) : 0;
-            if (running && left == 0) running = false;
-            List<Map.Entry<String, Long>> top = new ArrayList<>(bids.entrySet());
-            top.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
-            int gold = 0xFFFFC82A, w = 170, h = 130;
-            g.pose().pushMatrix();
-            g.pose().translate(6, 6);
-            g.pose().scale(scale, scale);
-            g.fill(0, 0, w, h, 0xF0080808);
-            g.fill(0, 0, w, 1, gold);
-            g.fill(0, h - 1, w, h, gold);
-            g.fill(0, 0, 1, h, gold);
-            g.fill(w - 1, 0, w, h, gold);
-            g.drawCenteredString(font, "LIVE AUCTION", w / 2, 4, gold);
-            g.renderItem(new ItemStack(item), 8, 13);
-            g.drawString(font, "1x " + new ItemStack(item).getHoverName().getString(), 28, 18, 0xFFFFFFFF);
-            long s = (left + 999) / 1000;
-            g.drawCenteredString(font, String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60), w / 2, 30, 0xFFFFFFFF);
-            g.fill(6, 41, w - 6, 45, 0xFF1F1F2E);
-            float frac = total > 0 ? left / (float) total : 0;
-            g.fill(6, 41, 6 + (int) ((w - 12) * frac), 45, 0xFF33DD55);
-            g.drawCenteredString(font, "TOP BIDDERS", w / 2, 49, gold);
-
-            int[] xs = {66, 22, 110};
-            int[] hs = {20, 14, 10};
-            int[] cols = {0xFFFFC82A, 0xFFC0C0C0, 0xFFCD7F32};
-            String[] label = {"1ST", "2ND", "3RD"};
-            for (int i = 0; i < 3; i++) {
-                int x = xs[i], t = 98 - hs[i];
-                g.fill(x, t, x + 40, 98, 0xFF15151A);
-                g.fill(x, t, x + 40, t + 8, cols[i]);
-                g.drawCenteredString(font, label[i], x + 20, t, 0xFF000000);
-                if (i < top.size()) {
-                    g.drawCenteredString(font, top.get(i).getKey(), x + 20, t - 20, 0xFFFFFFFF);
-                    g.drawCenteredString(font, money(top.get(i).getValue()), x + 20, t - 10, 0xFF55FF55);
-                } else {
-                    g.drawCenteredString(font, "-", x + 20, t - 10, 0xFF777777);
-                }
-            }
-            for (int r = 3; r < 5; r++) {
-                String line = r < top.size() ? top.get(r).getKey() + "  " + money(top.get(r).getValue()) : "";
-                g.drawString(font, "#" + (r + 1) + " " + line, 6, 101 + (r - 3) * 9, 0xFFAAAAAA);
-            }
-            g.drawString(font, "BID " + money(high) + "  WORTH $" + worth, 6, 119, gold);
-            String n = bids.size() + " bidders";
-            g.drawString(font, n, w - 6 - font.width(n), 119, 0xFFAAAAAA);
-            g.pose().popMatrix();
-        });
-    }
-
-    // 500k, 2.5m, 1b; returns 0 if it is not an amount
-    static long amount(String s) {
-        var m = java.util.regex.Pattern.compile("\\$?(\\d{1,12}(?:\\.\\d{1,3})?)([kmb]?)").matcher(s.trim().toLowerCase(Locale.ROOT));
-        if (!m.matches()) return 0;
-        long unit = switch (m.group(2)) { case "k" -> 1_000L; case "m" -> 1_000_000L; case "b" -> 1_000_000_000L; default -> 1L; };
-        return (long) (Double.parseDouble(m.group(1)) * unit);
-    }
-
-    static void read(String[] parts) {
-        if (!running || parts.length < 3 || !parts[0].equalsIgnoreCase("!bid") || !parts[2].matches("\\.?\\w{3,16}")) return;
-        long bid = amount(parts[1]);
-        if (bid > high && bid >= amount(min)) {
-            high = bid;
-            bidder = parts[2];
-            bids.merge(parts[2], bid, Math::max);
+    static void tick() {
+        if (ticks == 0) return;
+        ticks++;
+        if (game == 1 || game == 2) {
+            if (ticks >= 200) { winner = pick; ticks = 0; celebrate(); }
+            return;
         }
+        List<String> alive = new ArrayList<>(players);
+        alive.removeAll(dead);
+        boolean bomb = game == 3 || game == 4;
+        if (bomb && alive.size() > 1 && ticks % 3 == 0) holder = alive.get(looks.nextInt(alive.size()));
+        if (ticks % (bomb ? 24 : 10) != 0 && alive.size() > 1) return;
+        // bigger crowds lose more players at once
+        int kill = Math.min(alive.size() - 1, Math.max(1, players.size() / (bomb ? 16 : 40)));
+        for (int i = 0; i < kill; i++) {
+            lastDeath = bomb && i == 0 && alive.contains(holder) ? holder : alive.get(random.nextInt(alive.size()));
+            alive.remove(lastDeath);
+            dead.add(lastDeath);
+        }
+        if (alive.size() == 1) {
+            winner = alive.get(0);
+            ticks = 0;
+            celebrate();
+        }
+    }
+
+    static void celebrate() {
+        wins.add(0, winner + " - " + GAMES[game]);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof GiveawayScreen) { mc.setScreen(new ArenaScreen()); return; }
+        mc.gui.setTimes(10, 100, 20);
+        mc.gui.setSubtitle(net.minecraft.network.chat.Component.literal("won the giveaway!"));
+        mc.gui.setTitle(net.minecraft.network.chat.Component.literal(winner));
+    }
+
+    static void announce() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && !winner.isEmpty()) mc.player.connection.sendChat(winner + " won the giveaway!");
     }
 }
