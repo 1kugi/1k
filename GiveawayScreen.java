@@ -26,6 +26,7 @@ public class GiveawayScreen extends Screen {
             DropParty.save();
             b.setMessage(Component.literal("Game: " + DropParty.GAMES[DropParty.game]));
         });
+        add("Auction", 4, 4, 70, b -> minecraft.setScreen(new AuctionScreen()));
     }
 
     private void box(int x, int y, String value, int max, java.util.function.Consumer<String> change) {

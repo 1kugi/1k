@@ -34,6 +34,7 @@ public class DropParty implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         load();
+        Auction.init();
         KeyMapping openKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kugi-giveaway.open", GLFW.GLFW_KEY_RIGHT_SHIFT, KeyMapping.Category.MISC));
         ClientCommandRegistrationCallback.EVENT.register((d, access) ->
             d.register(ClientCommandManager.literal("giveaway").executes(c -> { openScreen = true; return 1; })));
@@ -102,8 +103,9 @@ public class DropParty implements ClientModInitializer {
     }
 
     static void read(String user, String msg) {
-        if (!open || word.isBlank()) return;
         String[] parts = msg.trim().split("\\s+");
+        Auction.read(parts);
+        if (!open || word.isBlank()) return;
         if (parts.length < 2 || !parts[0].equalsIgnoreCase(word.trim()) || !parts[1].matches("\\.?\\w{3,16}")) return;
         if (entries.values().stream().noneMatch(parts[1]::equalsIgnoreCase)) entries.putIfAbsent(user, parts[1]);
     }
