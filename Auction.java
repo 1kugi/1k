@@ -238,3 +238,101 @@ class StyleScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 }
+class AuctionScreen extends Screen {
+    private final List<Item> found = new ArrayList<>();
+    private int page, left, top, pw, ph, gx, gy, cols, rows;
+    private EditBox search;
+
+    AuctionScreen() { super(Component.literal("Auction")); }
+
+    @Override
+    protected void init() {
+        pw = Math.min(480, width - 20);
+        ph = Math.min(280, height - 20);
+        left = (width - pw) / 2;
+        top = (height - ph) / 2;
+        int lx = left + 12, lw = pw / 2 - 24;
+        box(lx, top + 44, lw, Auction.min, v -> Auction.min = v);
+        box(lx, top + 82, lw, Auction.worth, v -> Auction.worth = v);
+        add(lx, top + 108, lw, "START", b -> Auction.start());
+        add(lx, top + 132, lw, "STOP (sold)", b -> Auction.running = false);
+        add(lx, top + 156, lw, "Hide box", b -> Auction.running = Auction.visible = false);
+        add(lx, top + 180, lw, "Back", b -> minecraft.setScreen(new GiveawayScreen()));
+
+        gx = left + pw / 2 + 4;
+        gy = top + 56;
+        cols = Math.max(1, (pw / 2 - 16) / 20);
+        rows = Math.max(1, (ph - 100) / 20);
+        search = new EditBox(font, gx, top + 30, pw / 2 - 16, 18, Component.empty());
+        search.setResponder(this::filter);
+        addRenderableWidget(search);
+        addRenderableWidget(Button.builder(Component.literal("<"), b -> page = Math.max(0, page - 1)).bounds(gx, top + ph - 28, 24, 20).build());
+        addRenderableWidget(Button.builder(Component.literal(">"), b -> { if ((page + 1) * size() < found.size()) page++; }).bounds(gx + 28, top + ph - 28, 24, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Style / Size"), b -> minecraft.setScreen(new StyleScreen())).bounds(left + pw - 92, top + ph - 28, 80, 20).build());
+        filter("");
+    }
+
+    private int size() { return cols * rows; }
+
+    private void filter(String text) {
+        found.clear();
+        page = 0;
+        String wanted = text.toLowerCase(Locale.ROOT);
+        for (Item i : BuiltInRegistries.ITEM)
+            if (i != Items.AIR && new ItemStack(i).getHoverName().getString().toLowerCase(Locale.ROOT).contains(wanted)) found.add(i);
+    }
+
+    private void box(int x, int y, int w, String value, java.util.function.Consumer<String> change) {
+        EditBox box = new EditBox(font, x, y, w, 18, Component.empty());
+        box.setValue(value);
+        box.setResponder(change);
+        addRenderableWidget(box);
+    }
+
+    private void add(int x, int y, int w, String label, Button.OnPress press) {
+        addRenderableWidget(Button.builder(Component.literal(label), press).bounds(x, y, w, 20).build());
+    }
+
+    private int at(double mx, double my) {
+        if (mx < gx || my < gy || mx >= gx + cols * 20 || my >= gy + rows * 20) return -1;
+        int index = page * size() + (int) (my - gy) / 20 * cols + (int) (mx - gx) / 20;
+        return index < found.size() ? index : -1;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+        int i = at(event.x(), event.y());
+        if (i < 0) return super.mouseClicked(event, doubled);
+        Auction.item = found.get(i);
+        return true;
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        super.renderBackground(g, mouseX, mouseY, delta);
+        g.fill(left, top, left + pw, top + ph, DropParty.panel());
+        DropParty.decorate(g, left, top, left + pw, top + ph);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        super.render(g, mouseX, mouseY, delta);
+        int lx = left + 12;
+        g.drawString(font, "AUCTION", lx, top + 10, DropParty.accent());
+        g.drawString(font, "MIN BID", lx, top + 34, 0xFF8FD8FF);
+        g.drawString(font, "WORTH (opt.)", lx, top + 72, 0xFF8FD8FF);
+        g.renderItem(new ItemStack(Auction.item), lx, top + 206);
+        g.drawString(font, new ItemStack(Auction.item).getHoverName().getString(), lx + 22, top + 210, 0xFFFFFFFF);
+        for (int s = 0; s < size() && page * size() + s < found.size(); s++) {
+            Item it = found.get(page * size() + s);
+            int cx = gx + 2 + s % cols * 20, cy = gy + 2 + s / cols * 20;
+            if (it == Auction.item) g.fill(cx - 2, cy - 2, cx + 18, cy + 18, 0x88FFC82A);
+            g.renderItem(new ItemStack(it), cx, cy);
+        }
+        int i = at(mouseX, mouseY);
+        if (i >= 0) g.drawString(font, new ItemStack(found.get(i)).getHoverName().getString(), gx + 60, top + ph - 22, 0xFFFFC83D);
+    }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+}
