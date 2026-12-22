@@ -26,6 +26,11 @@ public class GiveawayScreen extends Screen {
             DropParty.save();
             b.setMessage(Component.literal("Game: " + DropParty.GAMES[DropParty.game]));
         });
+        add("Theme: " + DropParty.THEMES[DropParty.theme], width - 114, 4, 110, b -> {
+            DropParty.theme = (DropParty.theme + 1) % DropParty.THEMES.length;
+            DropParty.save();
+            b.setMessage(Component.literal("Theme: " + DropParty.THEMES[DropParty.theme]));
+        });
         add("Auction", 4, 4, 70, b -> minecraft.setScreen(new AuctionScreen()));
     }
 
@@ -44,9 +49,10 @@ public class GiveawayScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         int cx = width / 2, y = height / 2 - 60;
-        g.fill(cx - 130, y - 40, cx + 130, y + 188, 0xE0181430);
+        g.fill(cx - 130, y - 40, cx + 130, y + 188, DropParty.panel());
+        DropParty.decorate(g, cx - 130, y - 40, cx + 130, y + 188);
         super.render(g, mouseX, mouseY, delta);
-        g.drawCenteredString(font, "1kugi1", cx, y - 32, 0xFFFFC83D);
+        g.drawCenteredString(font, "1kugi1", cx, y - 32, DropParty.accent());
         g.drawString(font, "Twitch channel", cx - 100, y - 11, 0xFFFFFFFF);
         g.drawString(font, "Join word", cx - 100, y + 23, 0xFFFFFFFF);
         g.drawCenteredString(font, (DropParty.open ? "OPEN - " : "CLOSED - ") + DropParty.entries.size() + " entries", cx, y + 160, 0xFF4FD1C5);
@@ -68,23 +74,26 @@ class ArenaScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        g.fill(0, 0, width, height, 0xF0100C20);
+        g.fill(0, 0, width, height, DropParty.back());
+        DropParty.decorate(g, 0, 0, width, height);
         super.render(g, mouseX, mouseY, delta);
         if (!DropParty.winner.isEmpty()) {
-            big(g, "WINNER", height / 2 - 50, 3, 0xFFFFC83D);
+            big(g, "1kugi1", 10, 2, DropParty.accent());
+            big(g, "WINNER", height / 2 - 50, 3, DropParty.accent());
             big(g, DropParty.winner, height / 2, 4, 0xFF55FF55);
             return;
         }
         if (DropParty.players.isEmpty()) {
-            big(g, "Type " + DropParty.word + " YourName", height / 2 - 20, 2, 0xFFFFC83D);
+            big(g, "1kugi1", 10, 2, DropParty.accent());
+            big(g, "Type " + DropParty.word + " YourName", height / 2 - 20, 2, DropParty.accent());
             big(g, DropParty.entries.size() + " entered", height / 2 + 20, 2, 0xFFFFFFFF);
             return;
         }
-        big(g, DropParty.GAMES[DropParty.game], 6, 1, 0xFF4FD1C5);
+        big(g, "1kugi1 - " + DropParty.GAMES[DropParty.game], 6, 1, 0xFF4FD1C5);
         if (DropParty.game == 1) { wheel(g); return; }
         if (DropParty.game == 2) { race(g); return; }
         int alive = DropParty.players.size() - DropParty.dead.size();
-        big(g, alive + " ALIVE", 18, 2, 0xFFFFC83D);
+        big(g, alive + " ALIVE", 18, 2, DropParty.accent());
         if (!DropParty.lastDeath.isEmpty()) g.drawCenteredString(font, DropParty.lastDeath + " " + DropParty.DEATHS[DropParty.game], width / 2, 38, 0xFFFF5555);
         int cols = Math.max(1, width / 100), max = cols * Math.max(1, (height - 86) / 12), n = 0;
         boolean showDead = DropParty.players.size() <= max;
@@ -114,7 +123,7 @@ class ArenaScreen extends Screen {
             if (i == at) g.fill(x - font.width(name) / 2 - 4, y - 3, x + font.width(name) / 2 + 4, y + 11, 0xFFCC2222);
             g.drawCenteredString(font, name, x, y, 0xFFFFFFFF);
         }
-        big(g, DropParty.show.get(at), height / 2 - 6, 2, 0xFFFFC83D);
+        big(g, DropParty.show.get(at), height / 2 - 6, 2, DropParty.accent());
     }
 
     private void race(GuiGraphics g) {

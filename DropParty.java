@@ -22,7 +22,31 @@ public class DropParty implements ClientModInitializer {
     static final Random random = new Random();
     static String channel = "", word = "!join", status = "Twitch: not connected", winner = "", lastDeath = "";
     static boolean open, openScreen;
-    static int ticks, game;
+    static int ticks, game, theme;
+    static final String[] THEMES = {"Regular", "Christmas", "Winter"};
+    static int panel() { return new int[]{0xE0181430, 0xE0143A22, 0xE0183A5C}[theme]; }
+    static int back() { return new int[]{0xF0100C20, 0xF00C2416, 0xF00E2038}[theme]; }
+    static int accent() { return new int[]{0xFFFFC83D, 0xFFFF4444, 0xFF9FE8FF}[theme]; }
+
+    // christmas lights or falling snow inside the given box
+    static void decorate(net.minecraft.client.gui.GuiGraphics g, int x0, int y0, int x1, int y1) {
+        long now = System.currentTimeMillis();
+        if (theme == 1) {
+            int[] lights = {0xFFFF3333, 0xFF33FF55, 0xFFFFDD33, 0xFF3399FF};
+            for (int x = x0 + 4, i = 0; x < x1 - 4; x += 12, i++) {
+                int c = lights[(int) ((i + now / 400) % 4)];
+                g.fill(x, y0 + 1, x + 3, y0 + 4, c);
+                g.fill(x, y1 - 4, x + 3, y1 - 1, c);
+            }
+        }
+        if (theme != 0) {
+            for (int i = 0; i < 40; i++) {
+                int x = x0 + Math.floorMod(i * 97, Math.max(1, x1 - x0 - 2));
+                int y = y0 + (int) ((now / (30 + i % 5 * 8) + i * 53) % Math.max(1, y1 - y0 - 2));
+                g.fill(x, y, x + 2, y + 2, 0x90FFFFFF);
+            }
+        }
+    }
     static final String[] GAMES = {"Last One Standing", "Spin the Wheel", "Ice Boat Race", "Pass the Bomb", "TNT Tag", "Dodge the Nuke", "Hide n Seek", "Spleef", "Lava Rises", "Musical Chairs"};
     static final String[] DEATHS = {"was knocked out", "", "", "blew up with the bomb", "exploded", "got nuked", "was found", "fell through the floor", "fell in the lava", "had no chair"};
     static final List<String> show = new ArrayList<>(); // names on the wheel or race
@@ -52,6 +76,7 @@ public class DropParty implements ClientModInitializer {
         try (Reader r = Files.newBufferedReader(file())) { p.load(r); } catch (IOException ignored) {}
         channel = p.getProperty("channel", "");
         word = p.getProperty("word", "!join");
+        try { theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length); } catch (NumberFormatException ignored) {}
         try { game = Math.floorMod(Integer.parseInt(p.getProperty("game", "0")), GAMES.length); } catch (NumberFormatException ignored) {}
     }
 
@@ -59,6 +84,7 @@ public class DropParty implements ClientModInitializer {
         Properties p = new Properties();
         p.setProperty("channel", channel);
         p.setProperty("word", word);
+        p.setProperty("theme", String.valueOf(theme));
         p.setProperty("game", String.valueOf(game));
         try (Writer w = Files.newBufferedWriter(file())) { p.store(w, "1kugi1"); } catch (IOException ignored) {}
     }

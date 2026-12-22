@@ -25,13 +25,17 @@ class Auction {
             if (!visible) return;
             var font = Minecraft.getInstance().font;
             int x = g.guiWidth() / 2 - 90;
-            g.fill(x, 4, x + 180, 62, 0xD0101020);
-            g.fill(x, 4, x + 180, 6, 0xFFFFC83D);
+            g.fill(x, 4, x + 180, 74, DropParty.panel());
+            DropParty.decorate(g, x, 4, x + 180, 74);
+            g.drawCenteredString(font, "1kugi1", x + 90, 9, DropParty.accent());
+            g.pose().pushMatrix();
+            g.pose().translate(0, 12);
             g.renderItem(new ItemStack(item), x + 6, 10);
             g.drawString(font, new ItemStack(item).getHoverName().getString(), x + 28, 14, 0xFFFFFFFF);
             g.drawString(font, "Worth $" + worth + "   Min $" + min, x + 6, 30, 0xFFAAAAAA);
             g.drawString(font, bidder.isEmpty() ? "No bids yet" : "Top: " + bidder + " $" + String.format(Locale.ROOT, "%,d", high), x + 6, 40, 0xFF55FF55);
-            g.drawString(font, running ? "Twitch: !bid amount IGN" : bidder.isEmpty() ? "Auction over" : "SOLD to " + bidder + "!", x + 6, 51, 0xFFFFC83D);
+            g.drawString(font, running ? "Twitch: !bid amount IGN" : bidder.isEmpty() ? "Auction over" : "SOLD to " + bidder + "!", x + 6, 51, DropParty.accent());
+            g.pose().popMatrix();
         });
     }
 
