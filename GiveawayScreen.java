@@ -7,31 +7,55 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public class GiveawayScreen extends Screen {
+    private static final String[] TABS = {"Live", "Twitch", "Games", "Wins", "Themes", "Auction"};
+    private static int tab;
+
     GiveawayScreen() { super(Component.literal("1kugi1")); }
+
+    private int left() { return width / 2 - 160; }
+    private int top() { return height / 2 - 100; }
 
     @Override
     protected void init() {
-        int x = width / 2 - 100, y = height / 2 - 60;
-        box(x, y, DropParty.channel, 25, v -> DropParty.channel = v);
-        box(x, y + 34, DropParty.word, 20, v -> { DropParty.word = v; DropParty.save(); });
-        add("Connect", x, y + 62, 200, b -> DropParty.connect());
-        add("Open entries", x, y + 86, 98, b -> { if (DropParty.ticks == 0) DropParty.start(); });
-        add("Start battle", x + 102, y + 86, 98, b -> { if (DropParty.draw()) minecraft.setScreen(new ArenaScreen()); });
-        add("Big screen", x, y + 110, 200, b -> minecraft.setScreen(new ArenaScreen()));
-        add("Game: " + DropParty.GAMES[DropParty.game], x, y + 134, 200, b -> {
-            if (DropParty.ticks > 0) return;
-            DropParty.game = (DropParty.game + 1) % DropParty.GAMES.length;
-            DropParty.players.clear();
-            DropParty.winner = "";
-            DropParty.save();
-            b.setMessage(Component.literal("Game: " + DropParty.GAMES[DropParty.game]));
-        });
-        add("Theme: " + DropParty.THEMES[DropParty.theme], width - 114, 4, 110, b -> {
-            DropParty.theme = (DropParty.theme + 1) % DropParty.THEMES.length;
-            DropParty.save();
-            b.setMessage(Component.literal("Theme: " + DropParty.THEMES[DropParty.theme]));
-        });
-        add("Auction", 4, 4, 70, b -> minecraft.setScreen(new AuctionScreen()));
+        for (int i = 0; i < TABS.length; i++) {
+            int n = i;
+            add((i == tab ? "> " : "") + TABS[i], left() + 6, top() + 30 + i * 24, 74, b -> {
+                if (n == 5) { minecraft.setScreen(new AuctionScreen()); return; }
+                tab = n;
+                rebuildWidgets();
+            });
+        }
+        int x = left() + 100, y = top() + 40;
+        if (tab == 0) {
+            add("Open entries", x, y + 40, 200, b -> { if (DropParty.ticks == 0) DropParty.start(); });
+            add("Start battle", x, y + 66, 200, b -> { if (DropParty.draw()) minecraft.setScreen(new ArenaScreen()); });
+            add("Big screen", x, y + 92, 200, b -> minecraft.setScreen(new ArenaScreen()));
+        } else if (tab == 1) {
+            box(x, y + 12, DropParty.channel, 25, v -> DropParty.channel = v);
+            box(x, y + 50, DropParty.word, 20, v -> { DropParty.word = v; DropParty.save(); });
+            add("Connect", x, y + 80, 200, b -> DropParty.connect());
+        } else if (tab == 2) {
+            for (int i = 0; i < DropParty.GAMES.length; i++) {
+                int n = i;
+                add((i == DropParty.game ? "* " : "") + DropParty.GAMES[i], x + i % 2 * 102, y + i / 2 * 24, 98, b -> {
+                    if (DropParty.ticks > 0) return;
+                    DropParty.game = n;
+                    DropParty.players.clear();
+                    DropParty.winner = "";
+                    DropParty.save();
+                    rebuildWidgets();
+                });
+            }
+        } else if (tab == 4) {
+            for (int i = 0; i < DropParty.THEMES.length; i++) {
+                int n = i;
+                add((i == DropParty.theme ? "* " : "") + DropParty.THEMES[i], x, y + i * 26, 200, b -> {
+                    DropParty.theme = n;
+                    DropParty.save();
+                    rebuildWidgets();
+                });
+            }
+        }
     }
 
     private void box(int x, int y, String value, int max, java.util.function.Consumer<String> change) {
@@ -48,15 +72,27 @@ public class GiveawayScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        int cx = width / 2, y = height / 2 - 60;
-        g.fill(cx - 130, y - 40, cx + 130, y + 188, DropParty.panel());
-        DropParty.decorate(g, cx - 130, y - 40, cx + 130, y + 188);
+        int l = left(), t = top();
+        g.fill(l, t, l + 320, t + 200, DropParty.panel());
+        g.fill(l, t + 24, l + 86, t + 200, 0x60000000);
+        g.fill(l, t + 23, l + 320, t + 25, DropParty.accent());
+        DropParty.decorate(g, l, t, l + 320, t + 200);
         super.render(g, mouseX, mouseY, delta);
-        g.drawCenteredString(font, "1kugi1", cx, y - 32, DropParty.accent());
-        g.drawString(font, "Twitch channel", cx - 100, y - 11, 0xFFFFFFFF);
-        g.drawString(font, "Join word", cx - 100, y + 23, 0xFFFFFFFF);
-        g.drawCenteredString(font, (DropParty.open ? "OPEN - " : "CLOSED - ") + DropParty.entries.size() + " entries", cx, y + 160, 0xFF4FD1C5);
-        g.drawCenteredString(font, DropParty.status, cx, y + 174, 0xFFAAAAAA);
+        g.drawCenteredString(font, "1kugi1", width / 2, t + 9, DropParty.accent());
+        int x = l + 100, y = t + 40;
+        if (tab == 0) {
+            g.drawString(font, DropParty.open ? "Entries OPEN" : "Entries closed", x, y - 4, 0xFFFFFFFF);
+            g.drawString(font, DropParty.entries.size() + " entered with " + DropParty.word, x, y + 8, 0xFFFFFFFF);
+            g.drawString(font, DropParty.status, x, y + 22, 0xFFAAAAAA);
+        } else if (tab == 1) {
+            g.drawString(font, "Twitch channel", x, y, 0xFFFFFFFF);
+            g.drawString(font, "Join word", x, y + 38, 0xFFFFFFFF);
+            g.drawString(font, DropParty.status, x, y + 108, 0xFFAAAAAA);
+        } else if (tab == 3) {
+            if (DropParty.wins.isEmpty()) g.drawString(font, "No winners yet", x, y, 0xFFAAAAAA);
+            for (int i = 0; i < Math.min(12, DropParty.wins.size()); i++)
+                g.drawString(font, DropParty.wins.get(i), x, y + i * 12, 0xFFFFFFFF);
+        }
     }
 
     @Override

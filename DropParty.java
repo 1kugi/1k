@@ -52,6 +52,7 @@ public class DropParty implements ClientModInitializer {
     static final List<String> show = new ArrayList<>(); // names on the wheel or race
     static final Random looks = new Random();
     static String pick = "", holder = "";
+    static final List<String> wins = new ArrayList<>();
     private static volatile Closeable socket;
     private static volatile int session;
 
@@ -192,6 +193,7 @@ public class DropParty implements ClientModInitializer {
     }
 
     static void celebrate() {
+        wins.add(0, winner + " - " + GAMES[game]);
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof GiveawayScreen) { mc.setScreen(new ArenaScreen()); return; }
         mc.gui.setTimes(10, 100, 20);
