@@ -125,6 +125,7 @@ public class GiveawayScreen extends Screen {
     public boolean isPauseScreen() { return false; }
 }
     class UiTheme {
+        }
     static final String[] NAMES = {"Regular", "Christmas", "Winter", "Halloween", "Neon", "Space", "Autumn", "Summer"};
     int panel, line, accent, text, dim;
 
