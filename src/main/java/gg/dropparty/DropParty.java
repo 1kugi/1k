@@ -22,13 +22,44 @@ public class DropParty implements ClientModInitializer {
     static final Random random = new Random();
     static String channel = "", word = "!join", status = "Twitch: not connected", winner = "", lastDeath = "";
     static boolean open, openScreen;
-    static int ticks;
+    static int ticks, game, theme;
+    static final String[] THEMES = {"Regular", "Christmas", "Winter"};
+    static int panel() { return new int[]{0xE0181430, 0xE0143A22, 0xE0183A5C}[theme]; }
+    static int back() { return new int[]{0xF0100C20, 0xF00C2416, 0xF00E2038}[theme]; }
+    static int accent() { return new int[]{0xFFFFC83D, 0xFFFF4444, 0xFF9FE8FF}[theme]; }
+
+    // christmas lights or falling snow inside the given box
+    static void decorate(net.minecraft.client.gui.GuiGraphics g, int x0, int y0, int x1, int y1) {
+        long now = System.currentTimeMillis();
+        if (theme == 1) {
+            int[] lights = {0xFFFF3333, 0xFF33FF55, 0xFFFFDD33, 0xFF3399FF};
+            for (int x = x0 + 4, i = 0; x < x1 - 4; x += 12, i++) {
+                int c = lights[(int) ((i + now / 400) % 4)];
+                g.fill(x, y0 + 1, x + 3, y0 + 4, c);
+                g.fill(x, y1 - 4, x + 3, y1 - 1, c);
+            }
+        }
+        if (theme != 0) {
+            for (int i = 0; i < 40; i++) {
+                int x = x0 + Math.floorMod(i * 97, Math.max(1, x1 - x0 - 2));
+                int y = y0 + (int) ((now / (30 + i % 5 * 8) + i * 53) % Math.max(1, y1 - y0 - 2));
+                g.fill(x, y, x + 2, y + 2, 0x90FFFFFF);
+            }
+        }
+    }
+    static final String[] GAMES = {"Last One Standing", "Spin the Wheel", "Ice Boat Race", "Pass the Bomb", "TNT Tag", "Dodge the Nuke", "Hide n Seek", "Spleef", "Lava Rises", "Musical Chairs"};
+    static final String[] DEATHS = {"was knocked out", "", "", "blew up with the bomb", "exploded", "got nuked", "was found", "fell through the floor", "fell in the lava", "had no chair"};
+    static final List<String> show = new ArrayList<>(); // names on the wheel or race
+    static final Random looks = new Random();
+    static String pick = "", holder = "";
+    static final List<String> wins = new ArrayList<>();
     private static volatile Closeable socket;
     private static volatile int session;
 
     @Override
     public void onInitializeClient() {
         load();
+        Auction.init();
         KeyMapping openKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kugi-giveaway.open", GLFW.GLFW_KEY_RIGHT_SHIFT, KeyMapping.Category.MISC));
         ClientCommandRegistrationCallback.EVENT.register((d, access) ->
             d.register(ClientCommandManager.literal("giveaway").executes(c -> { openScreen = true; return 1; })));
@@ -46,12 +77,16 @@ public class DropParty implements ClientModInitializer {
         try (Reader r = Files.newBufferedReader(file())) { p.load(r); } catch (IOException ignored) {}
         channel = p.getProperty("channel", "");
         word = p.getProperty("word", "!join");
+        try { theme = Math.floorMod(Integer.parseInt(p.getProperty("theme", "0")), THEMES.length); } catch (NumberFormatException ignored) {}
+        try { game = Math.floorMod(Integer.parseInt(p.getProperty("game", "0")), GAMES.length); } catch (NumberFormatException ignored) {}
     }
 
     static void save() {
         Properties p = new Properties();
         p.setProperty("channel", channel);
         p.setProperty("word", word);
+        p.setProperty("theme", String.valueOf(theme));
+        p.setProperty("game", String.valueOf(game));
         try (Writer w = Files.newBufferedWriter(file())) { p.store(w, "1kugi1"); } catch (IOException ignored) {}
     }
 
@@ -95,8 +130,9 @@ public class DropParty implements ClientModInitializer {
     }
 
     static void read(String user, String msg) {
-        if (!open || word.isBlank()) return;
         String[] parts = msg.trim().split("\\s+");
+        Auction.read(parts);
+        if (!open || word.isBlank()) return;
         if (parts.length < 2 || !parts[0].equalsIgnoreCase(word.trim()) || !parts[1].matches("\\.?\\w{3,16}")) return;
         if (entries.values().stream().noneMatch(parts[1]::equalsIgnoreCase)) entries.putIfAbsent(user, parts[1]);
     }
@@ -117,24 +153,52 @@ public class DropParty implements ClientModInitializer {
         dead.clear();
         winner = "";
         lastDeath = "";
+        holder = "";
+        pick = players.get(random.nextInt(players.size()));
+        List<String> others = new ArrayList<>(players);
+        others.remove(pick);
+        Collections.shuffle(others, random);
+        show.clear();
+        show.add(pick);
+        show.addAll(others.subList(0, Math.min(others.size(), game == 2 ? 9 : 15)));
+        Collections.shuffle(show, random);
         ticks = 1;
         return true;
     }
 
     static void tick() {
-        if (ticks == 0 || ++ticks % 10 != 0) return;
+        if (ticks == 0) return;
+        ticks++;
+        if (game == 1 || game == 2) {
+            if (ticks >= 200) { winner = pick; ticks = 0; celebrate(); }
+            return;
+        }
         List<String> alive = new ArrayList<>(players);
         alive.removeAll(dead);
-        // about 20 seconds in total, however many entered
-        int kill = Math.min(alive.size() - 1, Math.max(1, players.size() / 40));
+        boolean bomb = game == 3 || game == 4;
+        if (bomb && alive.size() > 1 && ticks % 3 == 0) holder = alive.get(looks.nextInt(alive.size()));
+        if (ticks % (bomb ? 24 : 10) != 0 && alive.size() > 1) return;
+        // bigger crowds lose more players at once
+        int kill = Math.min(alive.size() - 1, Math.max(1, players.size() / (bomb ? 16 : 40)));
         for (int i = 0; i < kill; i++) {
-            lastDeath = alive.remove(random.nextInt(alive.size()));
+            lastDeath = bomb && i == 0 && alive.contains(holder) ? holder : alive.get(random.nextInt(alive.size()));
+            alive.remove(lastDeath);
             dead.add(lastDeath);
         }
         if (alive.size() == 1) {
             winner = alive.get(0);
             ticks = 0;
+            celebrate();
         }
+    }
+
+    static void celebrate() {
+        wins.add(0, winner + " - " + GAMES[game]);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof GiveawayScreen) { mc.setScreen(new ArenaScreen()); return; }
+        mc.gui.setTimes(10, 100, 20);
+        mc.gui.setSubtitle(net.minecraft.network.chat.Component.literal("won the giveaway!"));
+        mc.gui.setTitle(net.minecraft.network.chat.Component.literal(winner));
     }
 
     static void announce() {
