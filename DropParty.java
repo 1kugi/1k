@@ -214,13 +214,21 @@ static void start() {
         show.add(pick);
         show.addAll(others.subList(0, Math.min(others.size(), game == 2 ? 9 : 15)));
         Collections.shuffle(show, random);
+                spot.clear();
+        lavaTick = 0;
         ticks = 1;
+        
         return true;
     }
 
     static void tick() {
         if (ticks == 0) return;
         ticks++;
+                if (game == 8) {
+            if (lavaTick == 0 && spot.isEmpty()) lavaSetup();
+            lavaStep();
+            return;
+        }
         if (game == 1 || game == 2) {
             if (ticks >= 200) { winner = pick; ticks = 0; celebrate(); }
             return;
