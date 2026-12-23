@@ -67,7 +67,7 @@ public class GiveawayScreen extends Screen {
     }
 
     private void add(String label, int x, int y, int w, Button.OnPress press) {
-        addRenderableWidget(Button.builder(Component.literal(label), press).bounds(x, y, w, 20).build());
+    addRenderableWidget(new ThemeButton(x, y, w, 20, Component.literal(label), press));(Component.literal(label), press).bounds(x, y, w, 20).build());
     }
 
     @Override
@@ -190,4 +190,32 @@ class ArenaScreen extends Screen {
 
     @Override
     public boolean isPauseScreen() { return false; }
+}
+class ThemeButton extends Button {
+    ThemeButton(int x, int y, int w, int h, Component label, Button.OnPress press) {
+        super(x, y, w, h, label, press, DEFAULT_NARRATION);
+    }
+
+    private static int mix(int a, int b, float t) {
+        int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+        int g = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+        int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
+        return 0xFF000000 | r << 16 | g << 8 | bl;
+    }
+
+    @Override
+    public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        UiTheme th = UiTheme.get(DropParty.theme);
+        boolean hot = isHoveredOrFocused();
+        int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+        int fill = mix(th.panel, th.line, hot ? 0.35f : 0.12f);
+        int edge = hot ? th.accent : mix(th.line, th.panel, 0.35f);
+        g.fill(x, y, x + w, y + h, fill);
+        g.fill(x, y, x + w, y + 1, edge);
+        g.fill(x, y + h - 1, x + w, y + h, edge);
+        g.fill(x, y, x + 1, y + h, edge);
+        g.fill(x + w - 1, y, x + w, y + h, edge);
+        var font = net.minecraft.client.Minecraft.getInstance().font;
+        g.drawCenteredString(font, getMessage(), x + w / 2, y + (h - 8) / 2, hot ? th.accent : th.text);
+    }
 }
