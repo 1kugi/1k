@@ -197,9 +197,9 @@ public class DropParty implements ClientModInitializer {
         wins.add(0, winner + " - " + GAMES[game]);
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() instanceof GiveawayScreen) { mc.gui.setScreen(new ArenaScreen()); return; }
-        mc.gui.setTimes(10, 100, 20);
-        mc.gui.setSubtitle(net.minecraft.network.chat.Component.literal("won the giveaway!"));
-        mc.gui.setTitle(net.minecraft.network.chat.Component.literal(winner));
+               mc.gui.hud.setTimes(10, 100, 20);
+        mc.gui.hud.setSubtitle(net.minecraft.network.chat.Component.literal("won the giveaway!"));
+        mc.gui.hud.setTitle(net.minecraft.network.chat.Component.literal(winner));
     }
 
     static void announce() {
