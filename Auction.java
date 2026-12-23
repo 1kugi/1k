@@ -25,6 +25,11 @@ class Auction {
     static boolean running, visible;
     static final Map<String, Long> bids = new HashMap<>();
     static final String[] STYLES = {"Podium", "Split", "Compact", "Neon", "Card", "Leaderboard"};
+        static int theme = 0;
+    static final String[] THEMES = {"Regular", "Christmas", "Winter", "Autumn", "Summer"};
+    static final int[] ACCENTS = {0xFFFFC82A, 0xFFE63946, 0xFF8FD8FF, 0xFFE07B22, 0xFFFFD23F};
+    static final int[] PANELS = {0xF0101010, 0xF0102A18, 0xF0101C2E, 0xF02A1A0C, 0xF0102A30};
+    static int accent() { return ACCENTS[theme]; }
 
     static void start() {
         high = 0;
@@ -300,27 +305,53 @@ class AuctionScreen extends Screen {
     private int page, left, top, pw, ph, gx, gy, cols, rows;
     private EditBox search;
 
+ class AuctionScreen extends Screen {
+    static final String[] TABS = {"Main", "Bidding", "Tracking", "On Screen", "Logs", "Live Chat", "Custom", "Hotkeys", "Giveaway"};
+    static int tab = 1;
+    private final List<Item> found = new ArrayList<>();
+    private int page, left, top, pw, ph, gx, gy, cols, rows, tw, oy;
+    private EditBox search;
+
     AuctionScreen() { super(Component.literal("Auction")); }
 
     @Override
     protected void init() {
-        pw = Math.min(480, width - 20);
-        ph = Math.min(280, height - 20);
+        pw = Math.min(520, width - 20);
+        ph = Math.min(290, height - 20);
         left = (width - pw) / 2;
         top = (height - ph) / 2;
+        oy = top + 28;
+        tw = (pw - 16) / TABS.length;
+        for (int i = 0; i < TABS.length; i++) {
+            final int n = i;
+            addRenderableWidget(Button.builder(Component.literal(TABS[i]), b -> pick(n))
+                .bounds(left + 8 + i * tw, top + 6, tw - 2, 18).build());
+        }
+        if (tab == 1) bidding();
+    }
+
+    private void pick(int n) {
+        if (n == 8) {
+            Minecraft.getInstance().gui.setScreen(new GiveawayScreen());
+        } else {
+            tab = n;
+            rebuildWidgets();
+        }
+    }
+
+    private void bidding() {
         int lx = left + 12, lw = pw / 2 - 24;
-        box(lx, top + 44, lw, Auction.min, v -> Auction.min = v);
-        box(lx, top + 82, lw, Auction.worth, v -> Auction.worth = v);
-        add(lx, top + 108, lw, "START", b -> Auction.start());
-        add(lx, top + 132, lw, "STOP (sold)", b -> Auction.running = false);
-        add(lx, top + 156, lw, "Hide box", b -> Auction.running = Auction.visible = false);
-        add(lx, top + 180, lw, "Back", b -> Minecraft.getInstance().gui.setScreen(new GiveawayScreen()));
+        box(lx, oy + 44, lw, Auction.min, v -> Auction.min = v);
+        box(lx, oy + 82, lw, Auction.worth, v -> Auction.worth = v);
+        add(lx, oy + 108, lw, "START", b -> Auction.start());
+        add(lx, oy + 132, lw, "STOP (sold)", b -> Auction.running = false);
+        add(lx, oy + 156, lw, "Hide box", b -> Auction.running = Auction.visible = false);
 
         gx = left + pw / 2 + 4;
-        gy = top + 56;
+        gy = oy + 56;
         cols = Math.max(1, (pw / 2 - 16) / 20);
-        rows = Math.max(1, (ph - 100) / 20);
-        search = new EditBox(font, gx, top + 30, pw / 2 - 16, 18, Component.empty());
+        rows = Math.max(1, (ph - 126) / 20);
+        search = new EditBox(font, gx, oy + 30, pw / 2 - 16, 18, Component.empty());
         search.setResponder(this::filter);
         addRenderableWidget(search);
         addRenderableWidget(Button.builder(Component.literal("<"), b -> page = Math.max(0, page - 1)).bounds(gx, top + ph - 28, 24, 20).build());
@@ -351,6 +382,7 @@ class AuctionScreen extends Screen {
     }
 
     private int at(double mx, double my) {
+        if (tab != 1) return -1;
         if (mx < gx || my < gy || mx >= gx + cols * 20 || my >= gy + rows * 20) return -1;
         int index = page * size() + (int) (my - gy) / 20 * cols + (int) (mx - gx) / 20;
         return index < found.size() ? index : -1;
@@ -374,12 +406,17 @@ class AuctionScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
+        g.fill(left + 8 + tab * tw, top + 25, left + 8 + tab * tw + tw - 2, top + 27, DropParty.accent());
+        if (tab != 1) {
+            g.centeredText(font, TABS[tab], left + pw / 2, top + ph / 2 - 10, DropParty.accent());
+            g.centeredText(font, "Coming soon", left + pw / 2, top + ph / 2 + 4, 0xFFAAAAAA);
+            return;
+        }
         int lx = left + 12;
-        g.text(font, "AUCTION", lx, top + 10, DropParty.accent());
-        g.text(font, "MIN BID", lx, top + 34, 0xFF8FD8FF);
-        g.text(font, "WORTH (opt.)", lx, top + 72, 0xFF8FD8FF);
-        g.item(new ItemStack(Auction.item), lx, top + 206);
-        g.text(font, new ItemStack(Auction.item).getHoverName().getString(), lx + 22, top + 210, 0xFFFFFFFF);
+        g.text(font, "MIN BID", lx, oy + 34, 0xFF8FD8FF);
+        g.text(font, "WORTH (opt.)", lx, oy + 72, 0xFF8FD8FF);
+        g.item(new ItemStack(Auction.item), lx, oy + 186);
+        g.text(font, new ItemStack(Auction.item).getHoverName().getString(), lx + 22, oy + 190, 0xFFFFFFFF);
         for (int s = 0; s < size() && page * size() + s < found.size(); s++) {
             Item it = found.get(page * size() + s);
             int cx = gx + 2 + s % cols * 20, cy = gy + 2 + s / cols * 20;
@@ -392,5 +429,4 @@ class AuctionScreen extends Screen {
 
     @Override
     public boolean isPauseScreen() { return false; }
-}
-
+} 
