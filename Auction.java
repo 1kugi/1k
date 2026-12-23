@@ -21,9 +21,7 @@ class Auction {
     static int seconds = 60, style = 0;
     static float scale = 1.3f;
     static boolean running, visible;
-    static int posX = 6, posY = 6, snipeAt = 10;
-    static boolean podium = true, snipeOn = true;
-    static long snipeStart;
+        static int posX = 6, posY = 6;
 
     static int baseW() {
         return switch (style) { case 1 -> 190; case 2 -> 130; case 3 -> 170; case 4 -> 110; case 5 -> 170; default -> 170; };
@@ -42,7 +40,6 @@ class Auction {
         span = seconds * 1000L;
         endAt = System.currentTimeMillis() + span;
         running = visible = true;
-        snipeStart = 0;
     }
 
     static String money(long v) {
@@ -55,20 +52,8 @@ class Auction {
     static void init() {
         HudRenderCallback.EVENT.register((g, delta) -> {
             if (!visible) return;
-            long now = System.currentTimeMillis();
-            if (running && now >= endAt) running = false;
-            draw(g, style, posX, posY, scale, false);
-            if (running && snipeOn && snipeStart == 0 && endAt - now <= snipeAt * 1000L) snipeStart = now;
-            if (snipeStart > 0 && now - snipeStart < 2000) {
-                var font = Minecraft.getInstance().font;
-                int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-                int shakeX = (int) (Math.random() * 7 - 3), shakeY = (int) (Math.random() * 7 - 3);
-                g.pose().pushMatrix();
-                g.pose().translate(sw / 2f + shakeX, 50 + shakeY);
-                g.pose().scale(5f, 5f);
-                g.drawCenteredString(font, "SNIPE NOW", 0, 0, 0xFFFF2020);
-                g.pose().popMatrix();
-            }
+            if (running && System.currentTimeMillis() >= endAt) running = false;
+            draw(g, style, 6, 6, scale, false);
         });
     }
 
@@ -209,25 +194,6 @@ class Auction {
                 g.drawString(font, count, 144 - font.width(count), 87, grey);
             }
         }
-        if (!demo) {
-            int[] bws = {170, 170, 150, 150, 150, 150};
-            int[] bhs = {130, 46, 44, 66, 70, 98};
-            int bw = bws[Math.min(st, 5)], bh = bhs[Math.min(st, 5)];
-            long hi = top.isEmpty() ? 0 : top.get(0).getValue();
-            long wv = amount(worth);
-            g.fill(0, bh + 2, bw, bh + 24, 0xF0080808);
-            g.drawString(font, "HIGH BID " + money(hi), 6, bh + 6, green);
-            g.drawString(font, "WORTH " + (wv > 0 ? money(wv) : "-"), 6, bh + 15, gold);
-            int ix = bw / 2 - 8, iy = bh + 32;
-            if (podium) {
-                g.fill(ix - 12, iy + 16, ix + 28, iy + 22, gold);
-                g.fill(ix - 8, iy + 22, ix + 24, iy + 32, 0xFF15151A);
-                g.renderItem(new ItemStack(item), ix, iy);
-            } else {
-                int bob = (int) (Math.sin(System.currentTimeMillis() / 300.0) * 3);
-                g.renderItem(new ItemStack(item), ix, iy + bob);
-            }
-        }
         g.pose().popMatrix();
     }
 
@@ -267,15 +233,6 @@ class StyleScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("-"), b -> Auction.scale = Math.max(0.6f, Auction.scale - 0.1f)).bounds(width / 2 - 100, y, 30, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Back"), b -> minecraft.setScreen(new AuctionScreen())).bounds(width / 2 - 40, y, 80, 20).build());
         addRenderableWidget(Button.builder(Component.literal("+"), b -> Auction.scale = Math.min(3f, Auction.scale + 0.1f)).bounds(width / 2 + 70, y, 30, 20).build());
-        int y2 = sy + 252;
-        addRenderableWidget(Button.builder(Component.literal("Item: " + (Auction.podium ? "Podium" : "Hover")), b -> {
-            Auction.podium = !Auction.podium;
-            b.setMessage(Component.literal("Item: " + (Auction.podium ? "Podium" : "Hover")));
-        }).bounds(width / 2 - 160, y2, 100, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("<"), b -> Auction.posX = Math.max(0, Auction.posX - 10)).bounds(width / 2 - 50, y2, 24, 20).build());
-        addRenderableWidget(Button.builder(Component.literal(">"), b -> Auction.posX += 10).bounds(width / 2 - 22, y2, 24, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("^"), b -> Auction.posY = Math.max(0, Auction.posY - 10)).bounds(width / 2 + 6, y2, 24, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("v"), b -> Auction.posY += 10).bounds(width / 2 + 34, y2, 24, 20).build());
     }
 
     @Override
@@ -305,17 +262,11 @@ class AuctionScreen extends Screen {
         top = (height - ph) / 2;
         int lx = left + 12, lw = pw / 2 - 24;
         box(lx, top + 44, lw, Auction.min, v -> Auction.min = v);
-        box(lx, top + 76, lw, Auction.worth, v -> Auction.worth = v);
-        box(lx, top + 108, lw, "" + Auction.seconds, v -> {
-            try { Auction.seconds = Math.max(5, Integer.parseInt(v.trim())); } catch (Exception e) { }
-        });
-        box(lx, top + 140, lw, "" + Auction.snipeAt, v -> {
-            try { Auction.snipeAt = Math.max(0, Integer.parseInt(v.trim())); Auction.snipeOn = Auction.snipeAt > 0; } catch (Exception e) { }
-        });
-        add(lx, top + 164, lw, "START", b -> Auction.start());
-        add(lx, top + 186, lw, "STOP (sold)", b -> Auction.running = false);
-        add(lx, top + 208, lw, "Hide box", b -> Auction.running = Auction.visible = false);
-        add(lx, top + 230, lw, "Back", b -> minecraft.setScreen(new GiveawayScreen()));
+        box(lx, top + 82, lw, Auction.worth, v -> Auction.worth = v);
+        add(lx, top + 108, lw, "START", b -> Auction.start());
+        add(lx, top + 132, lw, "STOP (sold)", b -> Auction.running = false);
+        add(lx, top + 156, lw, "Hide box", b -> Auction.running = Auction.visible = false);
+        add(lx, top + 180, lw, "Back", b -> minecraft.setScreen(new GiveawayScreen()));
 
         gx = left + pw / 2 + 4;
         gy = top + 56;
@@ -378,11 +329,9 @@ class AuctionScreen extends Screen {
         int lx = left + 12;
         g.drawString(font, "AUCTION", lx, top + 10, DropParty.accent());
         g.drawString(font, "MIN BID", lx, top + 34, 0xFF8FD8FF);
-        g.drawString(font, "WORTH (opt.)", lx, top + 66, 0xFF8FD8FF);
-        g.drawString(font, "TIME (seconds)", lx, top + 98, 0xFF8FD8FF);
-        g.drawString(font, "SNIPE WARNING (seconds, 0 = off)", lx, top + 130, 0xFF8FD8FF);
-        g.renderItem(new ItemStack(Auction.item), lx, top + 256);
-        g.drawString(font, new ItemStack(Auction.item).getHoverName().getString(), lx + 22, top + 260, 0xFFFFFFFF);
+        g.drawString(font, "WORTH (opt.)", lx, top + 72, 0xFF8FD8FF);
+        g.renderItem(new ItemStack(Auction.item), lx, top + 206);
+        g.drawString(font, new ItemStack(Auction.item).getHoverName().getString(), lx + 22, top + 210, 0xFFFFFFFF);
         for (int s = 0; s < size() && page * size() + s < found.size(); s++) {
             Item it = found.get(page * size() + s);
             int cx = gx + 2 + s % cols * 20, cy = gy + 2 + s / cols * 20;
