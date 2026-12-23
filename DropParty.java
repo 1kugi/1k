@@ -1,19 +1,20 @@
 package gg.dropparty;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import javax.net.ssl.SSLSocketFactory;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class DropParty implements ClientModInitializer {
     static final Map<String, String> entries = new LinkedHashMap<>(); // twitch user -> ign
@@ -29,7 +30,7 @@ public class DropParty implements ClientModInitializer {
     static int accent() { return new int[]{0xFFFFC83D, 0xFFFF4444, 0xFF9FE8FF}[theme]; }
 
     // christmas lights or falling snow inside the given box
-    static void decorate(net.minecraft.client.gui.GuiGraphics g, int x0, int y0, int x1, int y1) {
+    static void decorate(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1) {
         long now = System.currentTimeMillis();
         if (theme == 1) {
             int[] lights = {0xFFFF3333, 0xFF33FF55, 0xFFFFDD33, 0xFF3399FF};
@@ -60,12 +61,12 @@ public class DropParty implements ClientModInitializer {
     public void onInitializeClient() {
         load();
         Auction.init();
-        KeyMapping openKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.kugi-giveaway.open", GLFW.GLFW_KEY_RIGHT_SHIFT, KeyMapping.Category.MISC));
+        KeyMapping openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.kugi-giveaway.open", InputConstants.KEY_RSHIFT, KeyMapping.Category.MISC));
         ClientCommandRegistrationCallback.EVENT.register((d, access) ->
-            d.register(ClientCommandManager.literal("giveaway").executes(c -> { openScreen = true; return 1; })));
+            d.register(ClientCommands.literal("giveaway").executes(c -> { openScreen = true; return 1; })));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (openKey.consumeClick()) openScreen = true;
-            if (openScreen) { openScreen = false; mc.setScreen(new GiveawayScreen()); }
+            if (openScreen) { openScreen = false; mc.gui.setScreen(new GiveawayScreen()); }
             tick();
         });
     }
@@ -195,7 +196,7 @@ public class DropParty implements ClientModInitializer {
     static void celebrate() {
         wins.add(0, winner + " - " + GAMES[game]);
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof GiveawayScreen) { mc.setScreen(new ArenaScreen()); return; }
+        if (mc.gui.screen() instanceof GiveawayScreen) { mc.gui.setScreen(new ArenaScreen()); return; }
         mc.gui.setTimes(10, 100, 20);
         mc.gui.setSubtitle(net.minecraft.network.chat.Component.literal("won the giveaway!"));
         mc.gui.setTitle(net.minecraft.network.chat.Component.literal(winner));
@@ -205,4 +206,4 @@ public class DropParty implements ClientModInitializer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && !winner.isEmpty()) mc.player.connection.sendChat(winner + " won the giveaway!");
     }
-}
+}}
