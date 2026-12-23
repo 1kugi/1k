@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 25 }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: 9.2.1 }
+        with: { gradle-version: 9.6.0 }
       - name: rename
         run: |
           sed -i 's/1kugi1 giveaway mod/1kugi1/g' src/main/resources/fabric.mod.json src/main/java/gg/dropparty/GiveawayScreen.java src/main/resources/assets/kugi-giveaway/lang/en_us.json
