@@ -138,7 +138,12 @@ public class DropParty implements ClientModInitializer {
         if (entries.values().stream().noneMatch(parts[1]::equalsIgnoreCase)) entries.putIfAbsent(user, parts[1]);
     }
 
-    static void start() {
+    
+        static void addTestPlayers() {
+        String[] names = {"Steve", "Alex", "Herobrine", "Notch", "Creeper", "Zombie", "Skeleton", "Enderman", "Villager", "Pillager", "Witch", "Ghast", "Blaze", "Piglin", "Warden", "Allay", "Axolotl", "Panda", "Fox", "Wolf"};
+        for (String n : names) entries.putIfAbsent("test_" + n, n);
+    }
+static void start() {
         entries.clear();
         players.clear();
         dead.clear();
