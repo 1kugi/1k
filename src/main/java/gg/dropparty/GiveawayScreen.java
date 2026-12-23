@@ -177,6 +177,7 @@ class ArenaScreen extends Screen {
         if (DropParty.game == 1) { wheel(g); return; }
         if (DropParty.game == 2) { race(g); return; }
          if (DropParty.game == 0) { floor(g); return; }
+        if (DropParty.game == 3 || DropParty.game == 4) { ring(g); return; }
         int alive = DropParty.players.size() - DropParty.dead.size();
         big(g, alive + " ALIVE", 18, 2, DropParty.accent());
         if (!DropParty.lastDeath.isEmpty()) g.drawCenteredString(font, DropParty.lastDeath + " " + DropParty.DEATHS[DropParty.game], width / 2, 38, 0xFFFF5555);
@@ -256,6 +257,63 @@ class ArenaScreen extends Screen {
             g.drawString(font, shown, x + (cw - font.width(shown)) / 2, y + chh / 2 - 4, 0xFFFFFFFF);
         }
         g.drawCenteredString(font, "Pick a tile. The floor is falling.", width / 2, height - 44, 0xFFAAAAAA);
+    }
+        private void ring(GuiGraphics g) {
+        int n = DropParty.players.size();
+        int cx = width / 2, cy = height / 2 + 10;
+        int rx = Math.max(60, width / 2 - 70), ry = Math.max(40, height / 2 - 70);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < n; i++) {
+            String name = DropParty.players.get(i);
+            boolean gone = DropParty.dead.contains(name);
+            double a = Math.PI * 2 * i / n - Math.PI / 2;
+            int x = cx + (int) (Math.cos(a) * rx), y = cy + (int) (Math.sin(a) * ry);
+            boolean held = name.equals(DropParty.holder) && !gone;
+            if (gone) {
+                g.fill(x - 2, y - 2, x + 2, y + 2, 0xFF553333);
+                continue;
+            }
+            if (held) {
+                int p = (int) (Math.sin(now / 80.0) * 2) + 7;
+                g.fill(x - p, y - p, x + p, y + p, 0xFFCC2222);
+                g.fill(x - 1, y - p - 4, x + 1, y - p, 0xFFFFDD33);
+            } else {
+                g.fill(x - 3, y - 3, x + 3, y + 3, 0xFF4FD1C5);
+            }
+            if (held || n <= 30) {
+                String s = font.plainSubstrByWidth(name, 70);
+                g.drawString(font, s, x - font.width(s) / 2, y + 9, 0xFFFFFFFF);
+            }
+        }
+        if (!DropParty.holder.isEmpty()) big(g, DropParty.holder + " HAS THE BOMB", cy - 6, 2, 0xFFFF5555);
+    }    private void ring(GuiGraphics g) {
+        int n = DropParty.players.size();
+        int cx = width / 2, cy = height / 2 + 10;
+        int rx = Math.max(60, width / 2 - 70), ry = Math.max(40, height / 2 - 70);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < n; i++) {
+            String name = DropParty.players.get(i);
+            boolean gone = DropParty.dead.contains(name);
+            double a = Math.PI * 2 * i / n - Math.PI / 2;
+            int x = cx + (int) (Math.cos(a) * rx), y = cy + (int) (Math.sin(a) * ry);
+            boolean held = name.equals(DropParty.holder) && !gone;
+            if (gone) {
+                g.fill(x - 2, y - 2, x + 2, y + 2, 0xFF553333);
+                continue;
+            }
+            if (held) {
+                int p = (int) (Math.sin(now / 80.0) * 2) + 7;
+                g.fill(x - p, y - p, x + p, y + p, 0xFFCC2222);
+                g.fill(x - 1, y - p - 4, x + 1, y - p, 0xFFFFDD33);
+            } else {
+                g.fill(x - 3, y - 3, x + 3, y + 3, 0xFF4FD1C5);
+            }
+            if (held || n <= 30) {
+                String s = font.plainSubstrByWidth(name, 70);
+                g.drawString(font, s, x - font.width(s) / 2, y + 9, 0xFFFFFFFF);
+            }
+        }
+        if (!DropParty.holder.isEmpty()) big(g, DropParty.holder + " HAS THE BOMB", cy - 6, 2, 0xFFFF5555);
     }
     private void big(GuiGraphics g, String text, int y, int scale, int color) {
         g.pose().pushMatrix();
