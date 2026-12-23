@@ -21,6 +21,15 @@ class Auction {
     static int seconds = 60, style = 0;
     static float scale = 1.3f;
     static boolean running, visible;
+        static int posX = 6, posY = 6;
+
+    static int baseW() {
+        return switch (style) { case 1 -> 190; case 2 -> 130; case 3 -> 170; case 4 -> 110; case 5 -> 170; default -> 170; };
+    }
+
+    static int baseH() {
+        return switch (style) { case 1 -> 70; case 2 -> 36; case 3 -> 80; case 4 -> 100; case 5 -> 110; default -> 130; };
+    }
     static final Map<String, Long> bids = new HashMap<>();
     static final String[] STYLES = {"Podium", "Split", "Compact", "Neon", "Card", "Leaderboard"};
 
