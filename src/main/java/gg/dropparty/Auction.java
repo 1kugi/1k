@@ -25,9 +25,7 @@ class Auction {
     static boolean running, visible;
     static final Map<String, Long> bids = new HashMap<>();
     static final String[] STYLES = {"Podium", "Split", "Compact", "Neon", "Card", "Leaderboard"};
-
-    static void start() {
-            static void read(String[] parts) {
+    static void read(String[] parts) {
         if (!running || parts.length < 2 || !parts[0].equalsIgnoreCase("!bid")) return;
         String t = parts[1].toLowerCase(Locale.ROOT);
         long mult = t.endsWith("k") ? 1_000L : t.endsWith("m") ? 1_000_000L : t.endsWith("b") ? 1_000_000_000L : 1L;
@@ -40,6 +38,8 @@ class Auction {
             }
         } catch (NumberFormatException ignored) {}
     }
+    static void start() {
+       
         high = 0;
         bidder = "";
         bids.clear();
