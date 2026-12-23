@@ -129,6 +129,7 @@ class ArenaScreen extends Screen {
         big(g, "1kugi1 - " + DropParty.GAMES[DropParty.game], 6, 1, 0xFF4FD1C5);
         if (DropParty.game == 1) { wheel(g); return; }
         if (DropParty.game == 2) { race(g); return; }
+                if (DropParty.game == 8) { lava(g); return; }
         int alive = DropParty.players.size() - DropParty.dead.size();
         big(g, alive + " ALIVE", 18, 2, DropParty.accent());
         if (!DropParty.lastDeath.isEmpty()) g.centeredText(font, DropParty.lastDeath + " " + DropParty.DEATHS[DropParty.game], width / 2, 38, 0xFFFF5555);
@@ -162,8 +163,29 @@ class ArenaScreen extends Screen {
         }
         big(g, DropParty.show.get(at), height / 2 - 6, 2, DropParty.accent());
     }
-
+    
+    private void lava(GuiGraphicsExtractor g) {
+        int alive = DropParty.players.size() - DropParty.dead.size();
+        big(g, alive + " ALIVE", 18, 2, DropParty.accent());
+        if (!DropParty.lastDeath.isEmpty()) g.centeredText(font, DropParty.lastDeath + " fell in the lava", width / 2, 38, 0xFFFF5555);
+        int size = Math.min((width - 40) / 10, (height - 100) / 10);
+        size = Math.max(8, size);
+        int x0 = (width - size * 10) / 2, y0 = 54;
+        for (int i = 0; i < 100; i++) {
+            int cx = x0 + (i % 10) * size, cy = y0 + (i / 10) * size;
+            int c = DropParty.floor[i] == 0 ? 0xFF3A3A44 : DropParty.floor[i] == 1 ? 0xFFFFAA22 : 0xFFCC2200;
+            g.fill(cx, cy, cx + size - 1, cy + size - 1, c);
+        }
+        for (var e : DropParty.spot.entrySet()) {
+            if (DropParty.dead.contains(e.getKey())) continue;
+            int cx = x0 + (e.getValue() % 10) * size, cy = y0 + (e.getValue() / 10) * size;
+            int dx = Math.floorMod(e.getKey().hashCode(), Math.max(1, size - 4));
+            int dy = Math.floorMod(e.getKey().hashCode() / 7, Math.max(1, size - 4));
+            g.fill(cx + dx, cy + dy, cx + dx + 3, cy + dy + 3, 0xFF55FF55);
+        }
+    }
     private void race(GuiGraphicsExtractor g) {
+        
         float t = Math.min(1f, DropParty.ticks / 200f);
         int finish = width - 40;
         g.fill(finish, 26, finish + 3, height - 34, 0xFFFFFFFF);
