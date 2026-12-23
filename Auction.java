@@ -131,49 +131,7 @@ class Auction {
                 g.text(font, total, 6, 119, gold);
                 g.text(font, count, 164 - font.width(count), 119, grey);
             }
-            case 1 -> {
-                frame(g, 170, 46, gold);
-                g.fill(2, 2, 44, 44, 0xFF2A1A05);
-                g.centeredText(font, "LIVE", 23, 8, gold);
-                g.centeredText(font, clock, 23, 20, white);
-                bar(g, 6, 34, 34, frac);
-                g.text(font, name, 50, 6, white);
-                g.text(font, lead, 50, 18, green);
-                g.text(font, total, 50, 31, gold);
-                g.text(font, count, 164 - font.width(count), 31, grey);
-            }
-            case 2 -> {
-                frame(g, 150, 44, gold);
-                g.text(font, "LIVE AUCTION", 6, 5, gold);
-                g.text(font, clock, 144 - font.width(clock), 5, white);
-                g.text(font, name, 6, 16, white);
-                g.text(font, lead, 6, 26, green);
-                g.text(font, count, 144 - font.width(count), 26, grey);
-                bar(g, 6, 37, 138, frac);
-            }
-            case 3 -> {
-                frame(g, 150, 66, gold);
-                g.centeredText(font, "LIVE AUCTION", 75, 5, gold);
-                g.pose().pushMatrix();
-                g.pose().translate(75, 15);
-                g.pose().scale(2f, 2f);
-                g.centeredText(font, clock, 0, 0, white);
-                g.pose().popMatrix();
-                bar(g, 10, 34, 130, frac);
-                g.centeredText(font, name, 75, 42, white);
-                g.centeredText(font, lead, 75, 53, green);
-            }
-            case 4 -> {
-                frame(g, 150, 70, gold);
-                g.fill(0, 0, 150, 12, gold);
-                g.centeredText(font, "LIVE AUCTION", 75, 2, 0xFF000000);
-                g.centeredText(font, clock, 75, 17, white);
-                g.centeredText(font, name, 75, 28, white);
-                bar(g, 8, 39, 134, frac);
-                g.text(font, lead, 8, 48, green);
-                g.text(font, total, 8, 58, gold);
-                g.text(font, count, 142 - font.width(count), 58, grey);
-            }
+          
                       case 1 -> {
                 frame(g, 190, 70, gold);
                 g.item(new ItemStack(item), 8, 8);
@@ -300,10 +258,7 @@ class StyleScreen extends Screen {
     public boolean isPauseScreen() { return false; }
 }
 
-class AuctionScreen extends Screen {
-    private final List<Item> found = new ArrayList<>();
-    private int page, left, top, pw, ph, gx, gy, cols, rows;
-    private EditBox search;
+
 
  class AuctionScreen extends Screen {
     static final String[] TABS = {"Main", "Bidding", "Tracking", "On Screen", "Logs", "Live Chat", "Custom", "Hotkeys", "Giveaway"};
