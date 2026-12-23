@@ -123,4 +123,11 @@ class Auction {
                     String line = r < top.size() ? top.get(r).getKey() + "  " + money(top.get(r).getValue()) : "";
                     g.text(font, "#" + (r + 1) + " " + line, 6, 101 + (r - 3) * 9, grey);
                 }
-                g.text(font, total, 6, 119, g
+                g.text(font, total, 6, 119, white);
+            }
+            default -> {
+            }
+        }
+        g.pose().popMatrix();
+    }
+}
