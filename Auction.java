@@ -340,3 +340,4 @@ class AuctionScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 }
+
