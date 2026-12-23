@@ -169,6 +169,59 @@ class Auction {
                 g.text(font, total, 8, 58, gold);
                 g.text(font, count, 142 - font.width(count), 58, grey);
             }
+                      case 1 -> {
+                frame(g, 190, 70, gold);
+                g.item(new ItemStack(item), 8, 8);
+                g.text(font, name, 28, 8, white);
+                g.text(font, clock, 28, 20, gold);
+                bar(g, 6, 34, 178, frac);
+                g.text(font, "LEAD " + lead, 6, 44, green);
+                g.text(font, count, 6, 56, grey);
+                g.text(font, total, 100, 56, white);
+            }
+            case 2 -> {
+                frame(g, 130, 36, gold);
+                g.item(new ItemStack(item), 6, 4);
+                g.text(font, clock, 28, 6, white);
+                g.text(font, lead, 28, 18, green);
+                bar(g, 4, 30, 122, frac);
+            }
+            case 3 -> {
+                int neon = 0xFF00FFFF, pink = 0xFFFF33CC;
+                frame(g, 170, 80, neon);
+                g.centeredText(font, "AUCTION", 85, 6, pink);
+                g.item(new ItemStack(item), 8, 18);
+                g.text(font, name, 28, 22, neon);
+                g.centeredText(font, clock, 85, 38, white);
+                bar(g, 6, 50, 158, frac);
+                g.centeredText(font, lead, 85, 60, pink);
+                g.centeredText(font, total, 85, 70, neon);
+            }
+            case 4 -> {
+                frame(g, 110, 100, gold);
+                g.item(new ItemStack(item), 47, 8);
+                g.centeredText(font, name, 55, 28, white);
+                g.centeredText(font, clock, 55, 42, gold);
+                bar(g, 6, 56, 98, frac);
+                g.centeredText(font, lead, 55, 68, green);
+                g.centeredText(font, count, 55, 80, grey);
+                g.centeredText(font, total, 55, 90, white);
+            }
+            case 5 -> {
+                frame(g, 170, 110, gold);
+                g.centeredText(font, "LEADERBOARD  " + clock, 85, 5, gold);
+                bar(g, 6, 18, 158, frac);
+                for (int i = 0; i < 5; i++) {
+                    int y = 28 + i * 12;
+                    if (i < top.size()) {
+                        g.text(font, "#" + (i + 1) + " " + top.get(i).getKey(), 6, y, i == 0 ? gold : white);
+                        g.text(font, money(top.get(i).getValue()), 110, y, green);
+                    } else {
+                        g.text(font, "#" + (i + 1) + " -", 6, y, grey);
+                    }
+                }
+                g.text(font, total, 6, 94, white);
+            }
             default -> {
                 frame(g, 150, 98, gold);
                 g.text(font, "LIVE AUCTION", 6, 4, gold);
