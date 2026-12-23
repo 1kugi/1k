@@ -176,6 +176,7 @@ class ArenaScreen extends Screen {
         big(g, "1kugi1 - " + DropParty.GAMES[DropParty.game], 6, 1, 0xFF4FD1C5);
         if (DropParty.game == 1) { wheel(g); return; }
         if (DropParty.game == 2) { race(g); return; }
+         if (DropParty.game == 0) { floor(g); return; }
         int alive = DropParty.players.size() - DropParty.dead.size();
         big(g, alive + " ALIVE", 18, 2, DropParty.accent());
         if (!DropParty.lastDeath.isEmpty()) g.drawCenteredString(font, DropParty.lastDeath + " " + DropParty.DEATHS[DropParty.game], width / 2, 38, 0xFFFF5555);
@@ -227,7 +228,35 @@ class ArenaScreen extends Screen {
             g.fill(x + 6, y - 1, x + 11, y + 2, 0xFFE0B080);
         }
     }
-
+    private void floor(GuiGraphics g) {
+        int n = DropParty.players.size();
+        int areaW = width - 40, areaH = height - 110;
+        int cols = Math.max(1, (int) Math.ceil(Math.sqrt(n * (double) areaW / areaH)));
+        int rows = (n + cols - 1) / cols;
+        int cw = areaW / cols, chh = Math.max(10, areaH / rows);
+        int x0 = 20, y0 = 60;
+        g.fill(x0 - 3, y0 - 3, x0 + cols * cw + 3, y0 + rows * chh + 3, 0xFF000000);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < n; i++) {
+            String name = DropParty.players.get(i);
+            boolean gone = DropParty.dead.contains(name);
+            int x = x0 + i % cols * cw, y = y0 + i / cols * chh;
+            if (gone) {
+                int glow = 0xFF3A0A0A + ((int) (Math.sin(now / 300.0 + i) * 12 + 12) << 16);
+                g.fill(x, y, x + cw - 1, y + chh - 1, glow);
+                g.fill(x + 2, y + 2, x + cw - 3, y + chh - 3, 0xFF140404);
+                continue;
+            }
+            int tile = (i % cols + i / cols) % 2 == 0 ? 0xFF4A3C30 : 0xFF3A2F26;
+            boolean last = name.equals(DropParty.lastDeath);
+            g.fill(x, y, x + cw - 1, y + chh - 1, tile);
+            g.fill(x, y, x + cw - 1, y + 1, 0xFF6B5846);
+            String shown = font.plainSubstrByWidth(name, cw - 4);
+            g.fill(x + cw / 2 - 2, y + chh / 2 - 12, x + cw / 2 + 2, y + chh / 2 - 8, DropParty.accent());
+            g.drawString(font, shown, x + (cw - font.width(shown)) / 2, y + chh / 2 - 4, 0xFFFFFFFF);
+        }
+        g.drawCenteredString(font, "Pick a tile. The floor is falling.", width / 2, height - 44, 0xFFAAAAAA);
+    }
     private void big(GuiGraphics g, String text, int y, int scale, int color) {
         g.pose().pushMatrix();
         g.pose().translate(width / 2f, y);
