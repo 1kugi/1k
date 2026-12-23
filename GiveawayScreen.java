@@ -67,8 +67,7 @@ public class GiveawayScreen extends Screen {
     }
 
     private void add(String label, int x, int y, int w, Button.OnPress press) {
-    addRenderableWidget(new ThemeButton(x, y, w, 20, Component.literal(label), press));(Component.literal(label), press).bounds(x, y, w, 20).build());
-    }
+    addRenderableWidget(new ThemeButton(x, y, w, 20, Component.literal(label), press));
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
