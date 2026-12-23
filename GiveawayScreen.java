@@ -1,6 +1,7 @@
 package gg.dropparty;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -20,7 +21,7 @@ public class GiveawayScreen extends Screen {
         for (int i = 0; i < TABS.length; i++) {
             int n = i;
             add((i == tab ? "> " : "") + TABS[i], left() + 6, top() + 30 + i * 24, 74, b -> {
-                if (n == 5) { minecraft.setScreen(new AuctionScreen()); return; }
+                if (n == 5) { Minecraft.getInstance().gui.setScreen(new AuctionScreen()); return; }
                 tab = n;
                 rebuildWidgets();
             });
@@ -28,8 +29,8 @@ public class GiveawayScreen extends Screen {
         int x = left() + 100, y = top() + 40;
         if (tab == 0) {
             add("Open entries", x, y + 40, 200, b -> { if (DropParty.ticks == 0) DropParty.start(); });
-            add("Start battle", x, y + 66, 200, b -> { if (DropParty.draw()) minecraft.setScreen(new ArenaScreen()); });
-            add("Big screen", x, y + 92, 200, b -> minecraft.setScreen(new ArenaScreen()));
+            add("Start battle", x, y + 66, 200, b -> { if (DropParty.draw()) Minecraft.getInstance().gui.setScreen(new ArenaScreen()); });
+            add("Big screen", x, y + 92, 200, b -> Minecraft.getInstance().gui.setScreen(new ArenaScreen()));
         } else if (tab == 1) {
             box(x, y + 12, DropParty.channel, 25, v -> DropParty.channel = v);
             box(x, y + 50, DropParty.word, 20, v -> { DropParty.word = v; DropParty.save(); });
@@ -67,51 +68,51 @@ public class GiveawayScreen extends Screen {
     }
 
     private void add(String label, int x, int y, int w, Button.OnPress press) {
-    addRenderableWidget(new ThemeButton(x, y, w, 20, Component.literal(label), press));
+        addRenderableWidget(new ThemeButton(x, y, w, 20, Component.literal(label), press));
+    }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         int l = left(), t = top();
         g.fill(l, t, l + 320, t + 200, DropParty.panel());
         g.fill(l, t + 24, l + 86, t + 200, 0x60000000);
         g.fill(l, t + 23, l + 320, t + 25, DropParty.accent());
         DropParty.decorate(g, l, t, l + 320, t + 200);
-        super.render(g, mouseX, mouseY, delta);
-        g.drawCenteredString(font, "1kugi1", width / 2, t + 9, DropParty.accent());
+        super.extractRenderState(g, mouseX, mouseY, delta);
+        g.centeredText(font, "1kugi1", width / 2, t + 9, DropParty.accent());
         int x = l + 100, y = t + 40;
         if (tab == 0) {
-            g.drawString(font, DropParty.open ? "Entries OPEN" : "Entries closed", x, y - 4, 0xFFFFFFFF);
-            g.drawString(font, DropParty.entries.size() + " entered with " + DropParty.word, x, y + 8, 0xFFFFFFFF);
-            g.drawString(font, DropParty.status, x, y + 22, 0xFFAAAAAA);
+            g.text(font, DropParty.open ? "Entries OPEN" : "Entries closed", x, y - 4, 0xFFFFFFFF);
+            g.text(font, DropParty.entries.size() + " entered with " + DropParty.word, x, y + 8, 0xFFFFFFFF);
+            g.text(font, DropParty.status, x, y + 22, 0xFFAAAAAA);
         } else if (tab == 1) {
-            g.drawString(font, "Twitch channel", x, y, 0xFFFFFFFF);
-            g.drawString(font, "Join word", x, y + 38, 0xFFFFFFFF);
-            g.drawString(font, DropParty.status, x, y + 108, 0xFFAAAAAA);
+            g.text(font, "Twitch channel", x, y, 0xFFFFFFFF);
+            g.text(font, "Join word", x, y + 38, 0xFFFFFFFF);
+            g.text(font, DropParty.status, x, y + 108, 0xFFAAAAAA);
         } else if (tab == 3) {
-            if (DropParty.wins.isEmpty()) g.drawString(font, "No winners yet", x, y, 0xFFAAAAAA);
+            if (DropParty.wins.isEmpty()) g.text(font, "No winners yet", x, y, 0xFFAAAAAA);
             for (int i = 0; i < Math.min(12, DropParty.wins.size()); i++)
-                g.drawString(font, DropParty.wins.get(i), x, y + i * 12, 0xFFFFFFFF);
+                g.text(font, DropParty.wins.get(i), x, y + i * 12, 0xFFFFFFFF);
         }
     }
 
     @Override
     public boolean isPauseScreen() { return false; }
 }
-
 class ArenaScreen extends Screen {
     ArenaScreen() { super(Component.literal("Battle")); }
 
     @Override
     protected void init() {
         addRenderableWidget(Button.builder(Component.literal("Announce winner"), b -> DropParty.announce()).bounds(width / 2 - 102, height - 26, 100, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Back"), b -> minecraft.setScreen(new GiveawayScreen())).bounds(width / 2 + 2, height - 26, 100, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Back"), b -> Minecraft.getInstance().gui.setScreen(new GiveawayScreen())).bounds(width / 2 + 2, height - 26, 100, 20).build());
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         g.fill(0, 0, width, height, DropParty.back());
         DropParty.decorate(g, 0, 0, width, height);
-        super.render(g, mouseX, mouseY, delta);
+        super.extractRenderState(g, mouseX, mouseY, delta);
         if (!DropParty.winner.isEmpty()) {
             big(g, "1kugi1", 10, 2, DropParty.accent());
             big(g, "WINNER", height / 2 - 50, 3, DropParty.accent());
@@ -129,7 +130,7 @@ class ArenaScreen extends Screen {
         if (DropParty.game == 2) { race(g); return; }
         int alive = DropParty.players.size() - DropParty.dead.size();
         big(g, alive + " ALIVE", 18, 2, DropParty.accent());
-        if (!DropParty.lastDeath.isEmpty()) g.drawCenteredString(font, DropParty.lastDeath + " " + DropParty.DEATHS[DropParty.game], width / 2, 38, 0xFFFF5555);
+        if (!DropParty.lastDeath.isEmpty()) g.centeredText(font, DropParty.lastDeath + " " + DropParty.DEATHS[DropParty.game], width / 2, 38, 0xFFFF5555);
         int cols = Math.max(1, width / 100), max = cols * Math.max(1, (height - 86) / 12), n = 0;
         boolean showDead = DropParty.players.size() <= max;
         for (String name : DropParty.players) {
@@ -140,13 +141,13 @@ class ArenaScreen extends Screen {
             boolean held = name.equals(DropParty.holder) && !gone;
             if (held) g.fill(x - 2, y - 2, x + 94, y + 10, 0xFFCC2222);
             String label = DropParty.game == 6 && !gone ? "??? hiding" : name;
-            g.drawString(font, label, x, y, gone ? 0xFF883333 : 0xFFFFFFFF);
+            g.text(font, label, x, y, gone ? 0xFF883333 : 0xFFFFFFFF);
             if (gone) g.fill(x, y + 4, x + font.width(label), y + 5, 0xFFFF5555);
             n++;
         }
     }
 
-    private void wheel(GuiGraphics g) {
+    private void wheel(GuiGraphicsExtractor g) {
         int n = DropParty.show.size();
         float t = Math.min(1f, DropParty.ticks / 200f), ease = 1 - (1 - t) * (1 - t) * (1 - t);
         int at = (int) ((n * 4 + DropParty.show.indexOf(DropParty.pick)) * ease) % n;
@@ -156,12 +157,12 @@ class ArenaScreen extends Screen {
             int x = width / 2 + (int) (Math.cos(angle) * r * 1.4), y = height / 2 + (int) (Math.sin(angle) * r);
             String name = DropParty.show.get(i);
             if (i == at) g.fill(x - font.width(name) / 2 - 4, y - 3, x + font.width(name) / 2 + 4, y + 11, 0xFFCC2222);
-            g.drawCenteredString(font, name, x, y, 0xFFFFFFFF);
+            g.centeredText(font, name, x, y, 0xFFFFFFFF);
         }
         big(g, DropParty.show.get(at), height / 2 - 6, 2, DropParty.accent());
     }
 
-    private void race(GuiGraphics g) {
+    private void race(GuiGraphicsExtractor g) {
         float t = Math.min(1f, DropParty.ticks / 200f);
         int finish = width - 40;
         g.fill(finish, 26, finish + 3, height - 34, 0xFFFFFFFF);
@@ -173,23 +174,24 @@ class ArenaScreen extends Screen {
             int y = 30 + i * Math.max(12, (height - 66) / 10);
             int x = 90 + (int) ((finish - 110) * Math.max(0, t * speed + wobble));
             g.fill(0, y - 1, width, y + 9, 0x6088CCFF);
-            g.drawString(font, name, 4, y, 0xFFFFFFFF);
+            g.text(font, name, 4, y, 0xFFFFFFFF);
             g.fill(x, y + 2, x + 18, y + 8, 0xFF8B5A2B);
             g.fill(x + 6, y - 1, x + 11, y + 2, 0xFFE0B080);
         }
     }
 
-    private void big(GuiGraphics g, String text, int y, int scale, int color) {
+    private void big(GuiGraphicsExtractor g, String text, int y, int scale, int color) {
         g.pose().pushMatrix();
         g.pose().translate(width / 2f, y);
         g.pose().scale(scale, scale);
-        g.drawCenteredString(font, text, 0, 0, color);
+        g.centeredText(font, text, 0, 0, color);
         g.pose().popMatrix();
     }
 
     @Override
     public boolean isPauseScreen() { return false; }
 }
+
 class ThemeButton extends Button {
     ThemeButton(int x, int y, int w, int h, Component label, Button.OnPress press) {
         super(x, y, w, h, label, press, DEFAULT_NARRATION);
@@ -203,7 +205,7 @@ class ThemeButton extends Button {
     }
 
     @Override
-    public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         UiTheme th = UiTheme.get(DropParty.theme);
         boolean hot = isHoveredOrFocused();
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
@@ -214,7 +216,7 @@ class ThemeButton extends Button {
         g.fill(x, y + h - 1, x + w, y + h, edge);
         g.fill(x, y, x + 1, y + h, edge);
         g.fill(x + w - 1, y, x + w, y + h, edge);
-        var font = net.minecraft.client.Minecraft.getInstance().font;
-        g.drawCenteredString(font, getMessage(), x + w / 2, y + (h - 8) / 2, hot ? th.accent : th.text);
+        var font = Minecraft.getInstance().font;
+        g.centeredText(font, getMessage(), x + w / 2, y + (h - 8) / 2, hot ? th.accent : th.text);
     }
 }
