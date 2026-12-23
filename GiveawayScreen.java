@@ -30,6 +30,7 @@ public class GiveawayScreen extends Screen {
         if (tab == 0) {
             add("Open entries", x, y + 40, 200, b -> { if (DropParty.ticks == 0) DropParty.start(); });
             add("Start battle", x, y + 66, 200, b -> { if (DropParty.draw()) Minecraft.getInstance().gui.setScreen(new ArenaScreen()); });
+            add("Add 20 test players", x, y + 118, 200, b -> DropParty.addTestPlayers());
             add("Big screen", x, y + 92, 200, b -> Minecraft.getInstance().gui.setScreen(new ArenaScreen()));
         } else if (tab == 1) {
             box(x, y + 12, DropParty.channel, 25, v -> DropParty.channel = v);
