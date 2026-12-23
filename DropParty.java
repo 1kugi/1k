@@ -52,6 +52,52 @@ public class DropParty implements ClientModInitializer {
     static final String[] DEATHS = {"was knocked out", "", "", "blew up with the bomb", "exploded", "got nuked", "was found", "fell through the floor", "fell in the lava", "had no chair"};
     static final List<String> show = new ArrayList<>(); // names on the wheel or race
     static final Random looks = new Random();
+        // floor is lava: 0 safe, 1 warning, 2 gone
+    static final int[] floor = new int[100];
+    static final Map<String, Integer> spot = new HashMap<>();
+    static int lavaTick;
+
+    static void lavaSetup() {
+        Arrays.fill(floor, 0);
+        spot.clear();
+        lavaTick = 0;
+        for (String p : players) spot.put(p, random.nextInt(100));
+    }
+
+    static void lavaStep() {
+        lavaTick++;
+        if (lavaTick % 20 != 0) return;
+        // tiles that were warning now fall, and players on them die
+        for (int i = 0; i < 100; i++) {
+            if (floor[i] == 1) floor[i] = 2;
+        }
+        for (String p : new ArrayList<>(spot.keySet())) {
+            if (!dead.contains(p) && floor[spot.get(p)] == 2) {
+                dead.add(p);
+                lastDeath = p;
+            }
+        }
+        // pick new tiles to warn about, a few more each round
+        int count = 3 + lavaTick / 100;
+        for (int k = 0; k < count; k++) {
+            int t = random.nextInt(100);
+            if (floor[t] == 0) floor[t] = 1;
+        }
+        // survivors hop to a random safe neighbour tile
+        for (String p : spot.keySet()) {
+            if (dead.contains(p)) continue;
+            int cur = spot.get(p);
+            int next = cur + new int[]{-1, 1, -10, 10}[random.nextInt(4)];
+            if (next >= 0 && next < 100 && floor[next] != 2 && Math.abs(next % 10 - cur % 10) <= 1) spot.put(p, next);
+        }
+        List<String> alive = new ArrayList<>(players);
+        alive.removeAll(dead);
+        if (alive.size() <= 1) {
+            winner = alive.isEmpty() ? lastDeath : alive.get(0);
+            ticks = 0;
+            celebrate();
+        }
+    }
     static String pick = "", holder = "";
     static final List<String> wins = new ArrayList<>();
     private static volatile Closeable socket;
