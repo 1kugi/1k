@@ -294,8 +294,7 @@ class StyleScreen extends Screen {
     public boolean isPauseScreen() { return false; }
 }
 class AuctionScreen extends Screen {
-    static final String[] TABS = {"Main", "Bidding", "Tracking", "On Screen", "Logs", "Live Chat", "Custom", "Hotkeys", "Giveaway"};
-    static int tab = 1;
+    static final String[] TABS = { static final String[] TABS = {"Main", "Bidding", "Tracking", "On Screen", "Logs", "Giveaways", "Custom", "Hotkeys"};
     private final List<Item> found = new ArrayList<>();
     private int page, left, top, pw, ph, gx, gy, cols, rows, tw, oy;
     private EditBox search;
@@ -320,15 +319,14 @@ class AuctionScreen extends Screen {
         if (tab == 1) bidding();
     }
 
-    private void pick(int n) {
-        if (n == 8) {
+     private void pick(int n) {
+        if (n == 5) {
             Minecraft.getInstance().gui.setScreen(new GiveawayScreen());
         } else {
             tab = n;
             rebuildWidgets();
         }
     }
-
     private String onOff(String label, boolean v) { return label + ": " + (v ? "ON" : "OFF"); }
 
     private void bidding() {
