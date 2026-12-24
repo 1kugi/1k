@@ -18,14 +18,18 @@ import net.minecraft.world.item.Items;
 
 class Auction {
     static Item item = Items.DIAMOND_BLOCK;
-    static String min = "1m", worth = "5m", bidder = "";
+    static String min = "500k", worth = "9m", bidder = "";
     static long high, endAt, span = 60000;
-    static int seconds = 60, style = 0;
+    static int seconds = 60, amountItems = 1, style = 0, theme = 0;
     static float scale = 1.3f;
     static boolean running, visible;
+    static boolean hover = true, holder = true, bidBox = false, snipe = true, blacklist = false;
+    static int snipeAt = 12, boxX = 6, boxY = 6, boxColour = 0xFFFFAA33;
+    static long snipeShownAt = 0;
+    static boolean snipeFired = false;
     static final Map<String, Long> bids = new HashMap<>();
+    static final Set<String> blocked = new HashSet<>();
     static final String[] STYLES = {"Podium", "Split", "Compact", "Neon", "Card", "Leaderboard"};
-        static int theme = 0;
     static final String[] THEMES = {"Regular", "Christmas", "Winter", "Autumn", "Summer"};
     static final int[] ACCENTS = {0xFFFFC82A, 0xFFE63946, 0xFF8FD8FF, 0xFFE07B22, 0xFFFFD23F};
     static final int[] PANELS = {0xF0101010, 0xF0102A18, 0xF0101C2E, 0xF02A1A0C, 0xF0102A30};
@@ -37,8 +41,12 @@ class Auction {
         bids.clear();
         span = seconds * 1000L;
         endAt = System.currentTimeMillis() + span;
+        snipeFired = false;
+        snipeShownAt = 0;
         running = visible = true;
     }
+
+    static void stop() { running = false; }
 
     static String money(long v) {
         if (v >= 1_000_000_000L) return String.format(Locale.ROOT, "$%.1fB", v / 1e9);
@@ -47,16 +55,45 @@ class Auction {
         return "$" + v;
     }
 
+    static int intOf(String s, int fallback) {
+        try { return Math.max(1, Integer.parseInt(s.trim())); } catch (Exception e) { return fallback; }
+    }
+
     static void init() {
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("kugi-giveaway", "auction"), (g, delta) -> {
             if (!visible) return;
-            if (running && System.currentTimeMillis() >= endAt) running = false;
-            draw(g, style, 6, 6, scale, false);
+            long now = System.currentTimeMillis();
+            if (running && now >= endAt) running = false;
+            if (running && snipe && !snipeFired && endAt - now <= snipeAt * 1000L) {
+                snipeFired = true;
+                snipeShownAt = now;
+            }
+            draw(g, style, boxX, boxY, scale, false);
+            drawSnipe(g);
         });
     }
 
+    static void drawSnipe(GuiGraphicsExtractor g) {
+        if (snipeShownAt == 0) return;
+        long age = System.currentTimeMillis() - snipeShownAt;
+        if (age > 2000) { snipeShownAt = 0; return; }
+        var mc = Minecraft.getInstance();
+        var font = mc.font;
+        int w = mc.getWindow().getGuiScaledWidth();
+        int h = mc.getWindow().getGuiScaledHeight();
+        double t = age / 60.0;
+        int shakeX = (int) (Math.sin(t * 3.1) * 4);
+        int shakeY = (int) (Math.cos(t * 2.7) * 4);
+        float pulse = 5f + (float) Math.sin(t) * 0.4f;
+        g.pose().pushMatrix();
+        g.pose().translate(w / 2f + shakeX, h / 3f + shakeY);
+        g.pose().scale(pulse, pulse);
+        g.centeredText(font, "SNIPE NOW", 0, -4, 0xFFFF2222);
+        g.pose().popMatrix();
+    }
+
     static void frame(GuiGraphicsExtractor g, int w, int h, int c) {
-        g.fill(0, 0, w, h, 0xF0080808);
+        g.fill(0, 0, w, h, PANELS[theme]);
         g.fill(0, 0, w, 1, c);
         g.fill(0, h - 1, w, h, c);
         g.fill(0, 0, 1, h, c);
@@ -67,7 +104,6 @@ class Auction {
         g.fill(x, y, x + w, y + 4, 0xFF1F1F2E);
         g.fill(x, y, x + (int) (w * frac), y + 4, 0xFF33DD55);
     }
-
     static void draw(GuiGraphicsExtractor g, int st, int px, int py, float sc, boolean demo) {
         var font = Minecraft.getInstance().font;
         List<Map.Entry<String, Long>> top = new ArrayList<>();
@@ -89,13 +125,13 @@ class Auction {
         float frac = len > 0 ? left / (float) len : 0;
         long sum = 0;
         for (var e : top) sum += e.getValue();
-        String name = "1x " + new ItemStack(item).getHoverName().getString();
+        String name = amountItems + "x " + new ItemStack(item).getHoverName().getString();
         long s = (left + 999) / 1000;
         String clock = String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
         String lead = top.isEmpty() ? "No bids yet" : top.get(0).getKey() + " " + money(top.get(0).getValue());
         String count = top.size() + " bidders";
         String total = "TOTAL " + money(sum);
-        int gold = 0xFFFFC82A, white = 0xFFFFFFFF, green = 0xFF55FF55, grey = 0xFFAAAAAA;
+        int gold = demo ? 0xFFFFC82A : boxColour, white = 0xFFFFFFFF, green = 0xFF55FF55, grey = 0xFFAAAAAA;
         g.pose().pushMatrix();
         g.pose().translate(px, py);
         g.pose().scale(sc, sc);
@@ -131,8 +167,7 @@ class Auction {
                 g.text(font, total, 6, 119, gold);
                 g.text(font, count, 164 - font.width(count), 119, grey);
             }
-          
-                      case 1 -> {
+            case 1 -> {
                 frame(g, 190, 70, gold);
                 g.item(new ItemStack(item), 8, 8);
                 g.text(font, name, 28, 8, white);
@@ -216,6 +251,7 @@ class Auction {
 
     static void read(String[] parts) {
         if (!running || parts.length < 3 || !parts[0].equalsIgnoreCase("!bid") || !parts[2].matches("\\.?\\w{3,16}")) return;
+        if (blacklist && blocked.contains(parts[2].toLowerCase(Locale.ROOT))) return;
         long bid = amount(parts[1]);
         if (bid > high && bid >= amount(min)) {
             high = bid;
@@ -257,22 +293,21 @@ class StyleScreen extends Screen {
     @Override
     public boolean isPauseScreen() { return false; }
 }
-
-
-
- class AuctionScreen extends Screen {
+class AuctionScreen extends Screen {
     static final String[] TABS = {"Main", "Bidding", "Tracking", "On Screen", "Logs", "Live Chat", "Custom", "Hotkeys", "Giveaway"};
     static int tab = 1;
     private final List<Item> found = new ArrayList<>();
     private int page, left, top, pw, ph, gx, gy, cols, rows, tw, oy;
     private EditBox search;
+    private Button bidBoxBtn, hoverBtn, holderBtn, snipeBtn, blacklistBtn;
+    private EditBox snipeBox, colourBox;
 
     AuctionScreen() { super(Component.literal("Auction")); }
 
     @Override
     protected void init() {
         pw = Math.min(520, width - 20);
-        ph = Math.min(290, height - 20);
+        ph = Math.min(300, height - 20);
         left = (width - pw) / 2;
         top = (height - ph) / 2;
         oy = top + 28;
@@ -294,24 +329,59 @@ class StyleScreen extends Screen {
         }
     }
 
-    private void bidding() {
-        int lx = left + 12, lw = pw / 2 - 24;
-        box(lx, oy + 44, lw, Auction.min, v -> Auction.min = v);
-        box(lx, oy + 82, lw, Auction.worth, v -> Auction.worth = v);
-        add(lx, oy + 108, lw, "START", b -> Auction.start());
-        add(lx, oy + 132, lw, "STOP (sold)", b -> Auction.running = false);
-        add(lx, oy + 156, lw, "Hide box", b -> Auction.running = Auction.visible = false);
+    private String onOff(String label, boolean v) { return label + ": " + (v ? "ON" : "OFF"); }
 
+    private void bidding() {
+        int lx = left + 12, lw = pw / 2 - 24, half = (lw - 4) / 2;
+
+        // row 1: AMOUNT / TIME
+        box(lx, oy + 24, half, String.valueOf(Auction.amountItems), v -> Auction.amountItems = Auction.intOf(v, 1));
+        box(lx + half + 4, oy + 24, half, String.valueOf(Auction.seconds), v -> Auction.seconds = Auction.intOf(v, 60));
+        // row 2: MIN BID / WORTH
+        box(lx, oy + 62, half, Auction.min, v -> Auction.min = v);
+        box(lx + half + 4, oy + 62, half, Auction.worth, v -> Auction.worth = v);
+        // row 3: START / STOP
+        add(lx, oy + 88, half, "START", b -> Auction.start());
+        add(lx + half + 4, oy + 88, half, "STOP", b -> Auction.stop());
+        // row 4: Hover / Holder
+        hoverBtn = add(lx, oy + 126, half, onOff("Hover", Auction.hover), b -> { Auction.hover = !Auction.hover; b.setMessage(Component.literal(onOff("Hover", Auction.hover))); });
+        holderBtn = add(lx + half + 4, oy + 126, half, onOff("Holder", Auction.holder), b -> { Auction.holder = !Auction.holder; b.setMessage(Component.literal(onOff("Holder", Auction.holder))); });
+        add(lx, oy + 150, lw, "Hide box", b -> Auction.running = Auction.visible = false);
+
+        // right column: search + item grid
         gx = left + pw / 2 + 4;
+        int gw = pw / 2 - 120;
         gy = oy + 56;
-        cols = Math.max(1, (pw / 2 - 16) / 20);
+        cols = Math.max(1, gw / 20);
         rows = Math.max(1, (ph - 126) / 20);
-        search = new EditBox(font, gx, oy + 30, pw / 2 - 16, 18, Component.empty());
+        search = new EditBox(font, gx, oy + 30, gw, 18, Component.empty());
         search.setResponder(this::filter);
         addRenderableWidget(search);
         addRenderableWidget(Button.builder(Component.literal("<"), b -> page = Math.max(0, page - 1)).bounds(gx, top + ph - 28, 24, 20).build());
         addRenderableWidget(Button.builder(Component.literal(">"), b -> { if ((page + 1) * size() < found.size()) page++; }).bounds(gx + 28, top + ph - 28, 24, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Style / Size"), b -> Minecraft.getInstance().gui.setScreen(new StyleScreen())).bounds(left + pw - 92, top + ph - 28, 80, 20).build());
+
+        // far right column: bidding box controls
+        int rx = left + pw - 108, rw = 96;
+        bidBoxBtn = add(rx, oy + 24, rw, onOff("Bid Box", Auction.bidBox), b -> { Auction.bidBox = !Auction.bidBox; Auction.visible = Auction.bidBox || Auction.running; b.setMessage(Component.literal(onOff("Bid Box", Auction.bidBox))); });
+        add(rx, oy + 48, rw, "Customise Box", b -> Minecraft.getInstance().gui.setScreen(new StyleScreen()));
+        add(rx, oy + 72, rw, "Move box", b -> Minecraft.getInstance().gui.setScreen(new MoveScreen()));
+        addRenderableWidget(Button.builder(Component.literal("-"), b -> Auction.scale = Math.max(0.6f, Auction.scale - 0.1f)).bounds(rx, oy + 100, 24, 20).build());
+        add(rx + 26, oy + 100, 44, "Size", b -> Auction.scale = 1.3f);
+        addRenderableWidget(Button.builder(Component.literal("+"), b -> Auction.scale = Math.min(3f, Auction.scale + 0.1f)).bounds(rx + 72, oy + 100, 24, 20).build());
+        colourBox = new EditBox(font, rx, oy + 140, rw, 18, Component.empty());
+        colourBox.setValue(String.format("#%06X", Auction.boxColour & 0xFFFFFF));
+        colourBox.setResponder(v -> {
+            try { Auction.boxColour = 0xFF000000 | Integer.parseInt(v.replace("#", "").trim(), 16); } catch (Exception ignored) {}
+        });
+        addRenderableWidget(colourBox);
+        blacklistBtn = add(rx, oy + 164, 46, "Blacklist", b -> { Auction.blacklist = !Auction.blacklist; });
+        snipeBtn = add(rx + 50, oy + 164, 46, onOff("Snipe", Auction.snipe).replace(": ", " "), b -> { Auction.snipe = !Auction.snipe; b.setMessage(Component.literal(onOff("Snipe", Auction.snipe).replace(": ", " "))); });
+        snipeBox = new EditBox(font, rx, oy + 204, rw, 18, Component.empty());
+        snipeBox.setValue(String.valueOf(Auction.snipeAt));
+        snipeBox.setResponder(v -> Auction.snipeAt = Auction.intOf(v, 12));
+        addRenderableWidget(snipeBox);
+        add(rx, oy + 226, rw, "Test snipe", b -> Auction.snipeShownAt = System.currentTimeMillis());
+
         filter("");
     }
 
@@ -332,8 +402,10 @@ class StyleScreen extends Screen {
         addRenderableWidget(box);
     }
 
-    private void add(int x, int y, int w, String label, Button.OnPress press) {
-        addRenderableWidget(Button.builder(Component.literal(label), press).bounds(x, y, w, 20).build());
+    private Button add(int x, int y, int w, String label, Button.OnPress press) {
+        Button b = Button.builder(Component.literal(label), press).bounds(x, y, w, 20).build();
+        addRenderableWidget(b);
+        return b;
     }
 
     private int at(double mx, double my) {
@@ -367,11 +439,25 @@ class StyleScreen extends Screen {
             g.centeredText(font, "Coming soon", left + pw / 2, top + ph / 2 + 4, 0xFFAAAAAA);
             return;
         }
-        int lx = left + 12;
-        g.text(font, "MIN BID", lx, oy + 34, 0xFF8FD8FF);
-        g.text(font, "WORTH (opt.)", lx, oy + 72, 0xFF8FD8FF);
-        g.item(new ItemStack(Auction.item), lx, oy + 186);
-        g.text(font, new ItemStack(Auction.item).getHoverName().getString(), lx + 22, oy + 190, 0xFFFFFFFF);
+        int lx = left + 12, lw = pw / 2 - 24, half = (lw - 4) / 2, blue = 0xFF8FD8FF;
+        g.text(font, "BIDDING", lx, oy + 4, blue);
+        g.text(font, "AMOUNT", lx, oy + 14, blue);
+        g.text(font, "TIME", lx + half + 4, oy + 14, blue);
+        g.text(font, "MIN BID", lx, oy + 52, blue);
+        g.text(font, "WORTH (opt.)", lx + half + 4, oy + 52, blue);
+        g.text(font, "ON SCREEN", lx, oy + 116, blue);
+        g.text(font, "Hover: item floats in front of you.", lx, oy + 176, 0xFF888888);
+        g.text(font, "Holder: a stand under it (needs Hover).", lx, oy + 186, 0xFF888888);
+        g.item(new ItemStack(Auction.item), lx, oy + 204);
+        g.text(font, Auction.amountItems + "x " + new ItemStack(Auction.item).getHoverName().getString(), lx + 22, oy + 208, 0xFFFFFFFF);
+
+        int rx = left + pw - 108;
+        g.text(font, "BIDDING BOX", rx, oy + 14, blue);
+        g.text(font, String.format(Locale.ROOT, "Size: %.1fx", Auction.scale), rx + 14, oy + 124, 0xFFFFFFFF);
+        g.text(font, "COLOUR", rx, oy + 130, blue);
+        g.fill(rx + 70, oy + 162 - 18 + 0, rx + 96, oy + 162 - 4, Auction.boxColour);
+        g.text(font, "SNIPE ALERT (secs left)", rx - 20, oy + 194, blue);
+
         for (int s = 0; s < size() && page * size() + s < found.size(); s++) {
             Item it = found.get(page * size() + s);
             int cx = gx + 2 + s % cols * 20, cy = gy + 2 + s / cols * 20;
@@ -384,4 +470,38 @@ class StyleScreen extends Screen {
 
     @Override
     public boolean isPauseScreen() { return false; }
-} 
+}
+
+// Drag the box where you want it, click to lock it in.
+class MoveScreen extends Screen {
+    MoveScreen() { super(Component.literal("Move box")); }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        Auction.boxX = (int) Math.max(0, Math.min(width - 20, event.x()));
+        Auction.boxY = (int) Math.max(0, Math.min(height - 20, event.y()));
+        return true;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+        Auction.boxX = (int) Math.max(0, Math.min(width - 20, event.x()));
+        Auction.boxY = (int) Math.max(0, Math.min(height - 20, event.y()));
+        return true;
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(g, mouseX, mouseY, delta);
+        Auction.draw(g, Auction.style, Auction.boxX, Auction.boxY, Auction.scale, true);
+        g.centeredText(font, "Drag the box, press Esc when done", width / 2, height - 20, 0xFFFFC82A);
+    }
+
+    @Override
+    public void onClose() {
+        Minecraft.getInstance().gui.setScreen(new AuctionScreen());
+    }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+}
