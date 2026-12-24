@@ -8,35 +8,49 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public class GiveawayScreen extends Screen {
-    private static final String[] TABS = {"Live", "Twitch", "Games", "Wins", "Themes", "Auction"};
-    private static int tab;
+    private static final String[] TABS = {"Main", "Bidding", "Tracking", "On Screen", "Logs", "Giveaways", "Custom", "Hotkeys"};
+    private static final String[] SUBS = {"Live", "Twitch", "Games", "Wins", "Themes"};
+    private static int tab = 5;
+    private static int sub = 0;
 
     GiveawayScreen() { super(Component.literal("1kugi1")); }
 
-    private int left() { return width / 2 - 160; }
-    private int top() { return height / 2 - 100; }
+    private int pw() { return Math.min(520, width - 20); }
+    private int ph() { return Math.min(290, height - 20); }
+    private int left() { return (width - pw()) / 2; }
+    private int top() { return (height - ph()) / 2; }
 
     @Override
     protected void init() {
+        int l = left(), t = top(), tw = (pw() - 16) / TABS.length;
         for (int i = 0; i < TABS.length; i++) {
             int n = i;
-            add((i == tab ? "> " : "") + TABS[i], left() + 6, top() + 30 + i * 24, 74, b -> {
-                if (n == 5) { Minecraft.getInstance().gui.setScreen(new AuctionScreen()); return; }
+            addRenderableWidget(new ThemeButton(l + 8 + i * tw, t + 6, tw - 2, 18, Component.literal(TABS[i]), b -> {
+                if (n == 1) { Minecraft.getInstance().gui.setScreen(new AuctionScreen()); return; }
                 tab = n;
+                rebuildWidgets();
+            }));
+        }
+        if (tab != 5) return;
+
+        for (int i = 0; i < SUBS.length; i++) {
+            int n = i;
+            add((i == sub ? "> " : "") + SUBS[i], l + 10, t + 40 + i * 24, 74, b -> {
+                sub = n;
                 rebuildWidgets();
             });
         }
-        int x = left() + 100, y = top() + 40;
-        if (tab == 0) {
+        int x = l + 100, y = t + 50;
+        if (sub == 0) {
             add("Open entries", x, y + 40, 200, b -> { if (DropParty.ticks == 0) DropParty.start(); });
             add("Start battle", x, y + 66, 200, b -> { if (DropParty.draw()) Minecraft.getInstance().gui.setScreen(new ArenaScreen()); });
-            add("Add 20 test players", x, y + 118, 200, b -> DropParty.addTestPlayers());
             add("Big screen", x, y + 92, 200, b -> Minecraft.getInstance().gui.setScreen(new ArenaScreen()));
-        } else if (tab == 1) {
+            add("Add 20 test players", x, y + 118, 200, b -> DropParty.addTestPlayers());
+        } else if (sub == 1) {
             box(x, y + 12, DropParty.channel, 25, v -> DropParty.channel = v);
             box(x, y + 50, DropParty.word, 20, v -> { DropParty.word = v; DropParty.save(); });
             add("Connect", x, y + 80, 200, b -> DropParty.connect());
-        } else if (tab == 2) {
+        } else if (sub == 2) {
             for (int i = 0; i < DropParty.GAMES.length; i++) {
                 int n = i;
                 add((i == DropParty.game ? "* " : "") + DropParty.GAMES[i], x + i % 2 * 102, y + i / 2 * 24, 98, b -> {
@@ -48,7 +62,7 @@ public class GiveawayScreen extends Screen {
                     rebuildWidgets();
                 });
             }
-        } else if (tab == 4) {
+        } else if (sub == 4) {
             for (int i = 0; i < DropParty.THEMES.length; i++) {
                 int n = i;
                 add((i == DropParty.theme ? "* " : "") + DropParty.THEMES[i], x, y + i * 26, 200, b -> {
@@ -73,24 +87,35 @@ public class GiveawayScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractBackground(g, mouseX, mouseY, delta);
         int l = left(), t = top();
-        g.fill(l, t, l + 320, t + 200, DropParty.panel());
-        g.fill(l, t + 24, l + 86, t + 200, 0x60000000);
-        g.fill(l, t + 23, l + 320, t + 25, DropParty.accent());
-        DropParty.decorate(g, l, t, l + 320, t + 200);
+        g.fill(l, t, l + pw(), t + ph(), DropParty.panel());
+        DropParty.decorate(g, l, t, l + pw(), t + ph());
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
-        g.centeredText(font, "1kugi1", width / 2, t + 9, DropParty.accent());
-        int x = l + 100, y = t + 40;
-        if (tab == 0) {
+        int l = left(), t = top(), tw = (pw() - 16) / TABS.length;
+        g.fill(l + 8 + tab * tw, t + 25, l + 8 + tab * tw + tw - 2, t + 27, DropParty.accent());
+        if (tab != 5) {
+            g.centeredText(font, TABS[tab], l + pw() / 2, t + ph() / 2 - 10, DropParty.accent());
+            g.centeredText(font, "Coming soon", l + pw() / 2, t + ph() / 2 + 4, 0xFFAAAAAA);
+            return;
+        }
+        g.fill(l + 4, t + 32, l + 90, t + ph() - 4, 0x60000000);
+        g.text(font, "GIVEAWAYS", l + 10, t + 30, 0xFF8FD8FF);
+        int x = l + 100, y = t + 50;
+        if (sub == 0) {
             g.text(font, DropParty.open ? "Entries OPEN" : "Entries closed", x, y - 4, 0xFFFFFFFF);
             g.text(font, DropParty.entries.size() + " entered with " + DropParty.word, x, y + 8, 0xFFFFFFFF);
             g.text(font, DropParty.status, x, y + 22, 0xFFAAAAAA);
-        } else if (tab == 1) {
-            g.text(font, "Twitch channel", x, y, 0xFFFFFFFF);
-            g.text(font, "Join word", x, y + 38, 0xFFFFFFFF);
+        } else if (sub == 1) {
+            g.text(font, "Twitch channel", x, y, 0xFF8FD8FF);
+            g.text(font, "Join word", x, y + 38, 0xFF8FD8FF);
             g.text(font, DropParty.status, x, y + 108, 0xFFAAAAAA);
-        } else if (tab == 3) {
+        } else if (sub == 3) {
             if (DropParty.wins.isEmpty()) g.text(font, "No winners yet", x, y, 0xFFAAAAAA);
             for (int i = 0; i < Math.min(12, DropParty.wins.size()); i++)
                 g.text(font, DropParty.wins.get(i), x, y + i * 12, 0xFFFFFFFF);
